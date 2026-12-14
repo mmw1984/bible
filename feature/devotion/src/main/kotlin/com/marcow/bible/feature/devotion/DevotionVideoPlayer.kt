@@ -388,6 +388,7 @@ internal fun youtubePlayerHtml(videoId: String): String = """
     <script>
     function onYouTubeIframeAPIReady() {
       window.player = new YT.Player('player', {
+        host: 'https://www.youtube-nocookie.com',
         videoId: '$videoId',
         playerVars: {playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, cc_load_policy: 1,
                      iv_load_policy: 3, strict: 1}
@@ -503,9 +504,12 @@ private const val SeekFlashHoldMillis = 900L
  * The origin [youtubePlayerHtml] is presented under.
  *
  * `loadDataWithBaseURL` hands the page an origin, and the IFrame API checks itself against it, so it
- * cannot be the `about:blank` that an omitted base would produce.
+ * cannot be the `about:blank` that an omitted base would produce. The host is Flutter's default
+ * privacy-enhanced `youtube-nocookie` host rather than the plain embed host: some devotion videos
+ * answer the plain host with YouTube error 152 inside Android WebView while loading normally through
+ * the no-cookie player.
  */
-internal const val YouTubeBaseUrl = "https://www.youtube.com"
+internal const val YouTubeBaseUrl = "https://www.youtube-nocookie.com"
 
 /** How long the readiness poll waits between attempts. */
 private const val ReadyPollIntervalMillis = 100L

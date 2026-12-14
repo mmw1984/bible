@@ -108,7 +108,7 @@ class DevotionEmbedPlayerTest {
     fun `the frame is given an origin for the api to check itself against`() {
         // `loadDataWithBaseURL` without a base would present the page as `about:blank`, and the IFrame
         // API refuses to run from there.
-        assertEquals("https://www.youtube.com", YouTubeBaseUrl)
+        assertEquals("https://www.youtube-nocookie.com", YouTubeBaseUrl)
     }
 
     @Test
