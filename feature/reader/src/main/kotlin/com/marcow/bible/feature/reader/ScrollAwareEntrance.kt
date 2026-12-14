@@ -6,7 +6,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -98,6 +101,7 @@ fun ScrollAwareEntrance(
     // Remembered without keys, so the progress an item has already earned survives the gate closing
     // and the item being recomposed for anything else.
     val progress = remember { Animatable(if (gate.open) 0f else 1f) }
+    var layerActive by remember { mutableStateOf(gate.open) }
     LaunchedEffect(progress) {
         if (!gate.open) return@LaunchedEffect
         val wait = entranceDelayMillis(staggerIndex)
@@ -109,13 +113,23 @@ fun ScrollAwareEntrance(
                 easing = EaseOutCubic,
             ),
         )
+        // A graphics layer is only needed while opacity or translation is animating. Keeping one on
+        // every verse after the entrance forces each row to composite off-screen for the rest of the
+        // chapter, which is expensive precisely while the reader is scrolling.
+        layerActive = false
     }
 
     Box(
-        modifier = modifier.graphicsLayer {
-            alpha = progress.value
-            translationY = EntranceRiseDp.dp.toPx() * (1f - progress.value)
-        },
+        modifier = modifier.then(
+            if (layerActive) {
+                Modifier.graphicsLayer {
+                    alpha = progress.value
+                    translationY = EntranceRiseDp.dp.toPx() * (1f - progress.value)
+                }
+            } else {
+                Modifier
+            },
+        ),
     ) {
         content()
     }
