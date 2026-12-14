@@ -39,9 +39,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.PopupPositionProvider
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppTap
@@ -96,6 +101,17 @@ fun VerseActionSheet(
 
     Popup(
         onDismissRequest = onDismiss,
+        // The sheet's scrim is a window-coordinate full-screen surface, not content anchored below
+        // the reader composable. Without an explicit origin the popup inherits the parent's window
+        // offset and leaves the status bar undimmed.
+        popupPositionProvider = object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset = IntOffset.Zero
+        },
         properties = PopupProperties(
             focusable = true,
             dismissOnBackPress = true,
@@ -148,6 +164,7 @@ internal fun VerseActionSheetContent(
             .pointerInput(Unit) { detectTapGestures { onDismiss() } },
     ) {
         Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .graphicsLayer {

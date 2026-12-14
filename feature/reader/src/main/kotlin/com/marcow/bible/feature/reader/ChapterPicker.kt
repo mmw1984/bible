@@ -50,11 +50,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.PopupPositionProvider
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.components.AppControlSurface
 import com.marcow.bible.core.designsystem.components.AppGlyphView
@@ -176,6 +179,17 @@ fun ChapterPickerBubble(
 
     Popup(
         onDismissRequest = onDismiss,
+        // `anchorBounds` and `top` are already window coordinates, exactly as Flutter's
+        // `localToGlobal` anchor arithmetic was. The default provider would first align this popup
+        // with its parent composable and this layout would add the same inset a second time.
+        popupPositionProvider = object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset = IntOffset.Zero
+        },
         properties = PopupProperties(
             focusable = true,
             dismissOnBackPress = true,

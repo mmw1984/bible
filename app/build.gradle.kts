@@ -46,9 +46,10 @@ android {
         // minSdk 26 is required for variable fonts (FontVariation), see NATIVE_PLAN.md §6 R3.
         minSdk = 26
         targetSdk = 36
-        // Must stay above the Flutter build's 203 (pubspec `1.6.3+203`) or Play/the OS
-        // refuses the in-place upgrade.
-        versionCode = 300
+        // Must stay above Flutter's highest split-API version code. Pubspec is
+        // `1.6.3+203`, while Flutter adds 4000 for the x86_64 split, so 4203 is the
+        // highest installed legacy value and 4204 is the first universal-code upgrade.
+        versionCode = 4204
         versionName = "2.0.0-beta"
     }
 
@@ -87,8 +88,8 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
