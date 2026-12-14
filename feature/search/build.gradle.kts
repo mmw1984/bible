@@ -72,6 +72,8 @@ dependencies {
     implementation(project(":core:network"))
     // The sheet's prompts are asked in the language the user reads in, which is a setting.
     implementation(project(":core:datastore"))
+    // Search memory is the same memory.md/transcript.jsonl store the chat owns.
+    implementation(project(":feature:aichat"))
     implementation(libs.kotlinx.coroutines.android)
     // `jsonObjectOrNull` decodes the references answer directly, rather than through a serializer
     // that would have to survive the model's prose around the JSON.

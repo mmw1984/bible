@@ -3,7 +3,7 @@ package com.marcow.bible.feature.search
 import com.marcow.bible.feature.search.domain.AiSearch
 import com.marcow.bible.feature.search.domain.AiSearchMemory
 import com.marcow.bible.feature.search.domain.AiSearchUseCase
-import com.marcow.bible.feature.search.domain.BlankAiSearchMemory
+import com.marcow.bible.feature.search.domain.FileAiSearchMemory
 import com.marcow.bible.feature.search.domain.OpenRouterSearchSignIn
 import com.marcow.bible.feature.search.domain.SearchSignIn
 import com.marcow.bible.feature.search.domain.TraditionalSearch
@@ -42,7 +42,7 @@ abstract class SearchModule {
 
     @Binds
     @Singleton
-    abstract fun bindAiSearchMemory(memory: BlankAiSearchMemory): AiSearchMemory
+    abstract fun bindAiSearchMemory(memory: FileAiSearchMemory): AiSearchMemory
 
     @Binds
     @Singleton

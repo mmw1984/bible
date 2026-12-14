@@ -6,7 +6,7 @@ import com.marcow.bible.core.model.ScriptureHit
 import com.marcow.bible.core.network.openrouter.OpenRouterSession
 import com.marcow.bible.feature.search.domain.AiSearch
 import com.marcow.bible.feature.search.domain.AiSearchUpdate
-import com.marcow.bible.feature.search.domain.BlankAiSearchMemory
+import com.marcow.bible.feature.search.domain.AiSearchMemory
 import com.marcow.bible.feature.search.domain.TraditionalSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -126,7 +126,9 @@ class SearchRouteTest {
         val viewModel = SearchViewModel(
             traditionalSearch = NoTextSearch,
             aiSearch = aiSearch,
-            aiMemory = BlankAiSearchMemory(),
+            aiMemory = object : AiSearchMemory {
+                override suspend fun promptMemory(): String = ""
+            },
             settingsRepository = SettingsRepository(InMemorySettingsDataStore()),
             session = session,
         )

@@ -57,11 +57,10 @@ interface AiMemoryStore {
  * `getApplicationDocumentsDirectory()` with a serialised write queue, and reproducing that in
  * `feature/aichat` would put a second copy of persistence in the wrong module: §4.6 wants these two
  * files to become Room tables, and a file store would have to be deleted rather than migrated. The
- * port is what the chat is written against, so the swap is one Hilt binding.
+ * port is what the chat and search are written against, so the swap is one Hilt binding.
  *
- * Public rather than internal because `AiChatModule` names it in an `@Binds` signature, which a
- * public module cannot do with an internal type — the same reason `feature/search`'s `BlankAiSearchMemory`
- * is public.
+ * Public rather than internal because tests and module signatures name it; production binds
+ * `FileAiMemoryStore`, while this empty implementation remains useful as a test double.
  */
 class BlankAiMemoryStore @javax.inject.Inject constructor() : AiMemoryStore {
     override suspend fun promptMemory(maxCharacters: Int): String = ""

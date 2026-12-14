@@ -1,5 +1,7 @@
 package com.marcow.bible.feature.search.domain
 
+import com.marcow.bible.feature.aichat.domain.BlankAiMemoryStore
+
 import com.marcow.bible.core.database.BibleDao
 import com.marcow.bible.core.database.BibleRepository
 import com.marcow.bible.core.database.BookEntity
@@ -187,6 +189,7 @@ class AiSearchUseCaseTest {
             searchOverview = SearchOverviewUseCase(client, modelId),
             searchReferences = SearchReferencesUseCase(client, modelId, repository),
             resolveReferences = ResolveReferencesUseCase(repository),
+            memoryStore = BlankAiMemoryStore(),
         )
     }
 }

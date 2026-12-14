@@ -1,5 +1,9 @@
 package com.marcow.bible.feature.search.domain
 
+import com.marcow.bible.feature.aichat.domain.AiMemoryStore
+import com.marcow.bible.feature.aichat.domain.AiMessage
+import com.marcow.bible.feature.aichat.domain.AiMessageKind
+import com.marcow.bible.feature.aichat.domain.AiMessageRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -71,15 +75,17 @@ interface AiSearch {
  *    branch below publishes exactly one terminal update on every path that is not a cancellation, so
  *    the sheet cannot be left spinning and the sweep would have nothing to do.
  *
- * The Dart `search()` also recorded the exchange into the AI memory store. That store does not exist
- * yet — Phase 4 brings `memory.md` and `transcript.jsonl` across (`NATIVE_PLAN.md` §5 Phase 4 item
- * 10) — so nothing is recorded here rather than recorded somewhere Phase 4 will have to move.
+ * The Dart `search()` also recorded the exchange into the AI memory store: the user's query before
+ * either request, and the assistant overview plus unresolved reference list only when both halves
+ * succeeded. The same file-backed `memory.md` / `transcript.jsonl` store used by chat is injected
+ * here so searches and conversations share one memory.
  */
 @Singleton
 class AiSearchUseCase @Inject constructor(
     private val searchOverview: SearchOverviewUseCase,
     private val searchReferences: SearchReferencesUseCase,
     private val resolveReferences: ResolveReferencesUseCase,
+    private val memoryStore: AiMemoryStore,
 ) : AiSearch {
     /**
      * The three catches are deliberately broad, and each names [CancellationException] first so the
@@ -93,24 +99,31 @@ class AiSearchUseCase @Inject constructor(
      */
     @Suppress("TooGenericExceptionCaught")
     override fun search(query: String, memory: String, aiLanguage: String): Flow<AiSearchUpdate> = channelFlow {
+        val trimmedQuery = query.trim()
+        memoryStore.recordMessage(
+            AiMessage(role = AiMessageRole.USER, text = trimmedQuery, kind = AiMessageKind.SEARCH),
+        )
         coroutineScope {
-            async {
+            val overviewResult = async {
                 try {
-                    send(AiSearchUpdate.OverviewReady(searchOverview(query, memory, aiLanguage)))
+                    val overview = searchOverview(trimmedQuery, memory, aiLanguage)
+                    send(AiSearchUpdate.OverviewReady(overview))
+                    overview
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (_: Exception) {
                     send(AiSearchUpdate.OverviewFailed)
+                    null
                 }
             }
-            async {
+            val referencesResult = async {
                 val references = try {
-                    searchReferences(query, memory, aiLanguage)
+                    searchReferences(trimmedQuery, memory, aiLanguage)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (_: Exception) {
                     send(AiSearchUpdate.ReferencesFailed(ReferenceFailure.REQUEST))
-                    return@async
+                    return@async null
                 }
                 val hits = try {
                     resolveReferences(references.scriptures)
@@ -118,9 +131,24 @@ class AiSearchUseCase @Inject constructor(
                     throw cancellation
                 } catch (_: Exception) {
                     send(AiSearchUpdate.ReferencesFailed(ReferenceFailure.VERSES))
-                    return@async
+                    return@async null
                 }
                 send(AiSearchUpdate.ReferencesReady(hits))
+                references
+            }
+            val overview = overviewResult.await()
+            val references = referencesResult.await()
+            if (overview != null && references != null) {
+                memoryStore.recordMessage(
+                    AiMessage(
+                        role = AiMessageRole.ASSISTANT,
+                        text = overview,
+                        scripture = references.scriptures.joinToString(", ") {
+                            "${it.bookId} ${it.chapter}:${it.verseStart}-${it.verseEnd}"
+                        },
+                        kind = AiMessageKind.SEARCH,
+                    ),
+                )
             }
         }
     }
@@ -130,9 +158,8 @@ class AiSearchUseCase @Inject constructor(
  * The persistent-memory block the two prompts interpolate.
  *
  * `_memory.promptMemory(maxCharacters: 3500)` in `legacy/flutter/lib/ai_service.dart` read
- * `filesDir/memory.md`. Phase 4 brings that file across, and it needs the sign-in before it can be
- * trusted (it is the one legacy file that carries what the user told the AI), so until then the block
- * is empty — which is the same state the Flutter build was in on a fresh install with no memory yet.
+ * `filesDir/memory.md`; the production implementation below reads the same file-backed store the
+ * chat uses.
  */
 interface AiSearchMemory {
     /** The block for the prompt's `Persistent user memory:` line, or `''` when there is none. */
@@ -140,6 +167,10 @@ interface AiSearchMemory {
 }
 
 @Singleton
-class BlankAiSearchMemory @Inject constructor() : AiSearchMemory {
-    override suspend fun promptMemory(): String = ""
+class FileAiSearchMemory @Inject constructor(
+    private val memoryStore: AiMemoryStore,
+) : AiSearchMemory {
+    override suspend fun promptMemory(): String = memoryStore.promptMemory(maxCharacters = SEARCH_MEMORY_CHARACTERS)
 }
+
+private const val SEARCH_MEMORY_CHARACTERS = 3_500
