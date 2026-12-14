@@ -21,6 +21,8 @@ class FlutterSharedPreferencesSource @Inject constructor(@ApplicationContext con
     private val preferences: SharedPreferences =
         context.getSharedPreferences(SHARED_PREFERENCES_NAME, Context.MODE_PRIVATE)
 
+    override fun hasLegacyData(): Boolean = preferences.all.isNotEmpty()
+
     override fun string(key: String): String? = preferences.all[prefixed(key)] as? String
 
     override fun int(key: String): Int? = when (val value = preferences.all[prefixed(key)]) {

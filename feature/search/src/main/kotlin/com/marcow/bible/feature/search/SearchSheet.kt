@@ -3,7 +3,6 @@ package com.marcow.bible.feature.search
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,11 +17,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -37,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.marcow.bible.core.database.SEARCH_RESULT_LIMIT
@@ -112,14 +108,6 @@ fun SearchSheet(
 ) {
     val colors = appColors
     val surfaceShape = RoundedCornerShape(appRadii.surface)
-    // Flutter's `AnimatedPadding(bottom: keyboard)` in 220 ms: the one animation here that is about
-    // the window rather than about the search, and the reason the sheet sits where it does.
-    val keyboard = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
-    val lifted by animateDpAsState(
-        targetValue = keyboard,
-        animationSpec = tween(KEYBOARD_MILLIS, easing = EaseOutCubic),
-        label = "searchKeyboard",
-    )
 
     Box(
         modifier = modifier
@@ -133,7 +121,8 @@ fun SearchSheet(
                 .fillMaxWidth()
                 .widthIn(max = SHEET_MAX_WIDTH)
                 .fillMaxHeight()
-                .padding(bottom = lifted)
+                // Android already resizes the dialog above the IME. Subtracting the IME inset here
+                // as well double-counted it and collapsed the sheet into a compact card.
                 .background(colors.canvas, surfaceShape)
                 .border(SHEET_BORDER_WIDTH, colors.line, surfaceShape)
                 // Flutter's dialog widget blocked the barrier from everything inside its own bounds,
@@ -425,8 +414,6 @@ private val PROGRESS_PADDING = PaddingValues(start = 10.dp, end = 10.dp, bottom 
 /** `padding: EdgeInsets.fromLTRB(10, 8, 10, 20)` on the results list. */
 private val RESULTS_PADDING = PaddingValues(start = 10.dp, top = 8.dp, end = 10.dp, bottom = 20.dp)
 
-/** Flutter's 220 ms keyboard pad, 240 ms progress line and 220 ms results crossfade. */
-private const val KEYBOARD_MILLIS = 220
 private const val PROGRESS_MILLIS = 240
 private const val RESULTS_MILLIS = 220
 

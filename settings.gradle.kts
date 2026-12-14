@@ -1,4 +1,23 @@
 pluginManagement {
+    resolutionStrategy {
+        eachPlugin {
+            // Resolve implementation artifacts directly where possible. Plugin-marker
+            // lookups are tiny extra Central/Portal requests, and Central 429s surface
+            // locally as a bogus "plugin was not found" failure.
+            when (requested.id.id) {
+                "com.google.devtools.ksp" ->
+                    useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:${requested.version}")
+                "com.google.protobuf" ->
+                    useModule("com.google.protobuf:protobuf-gradle-plugin:${requested.version}")
+                "app.cash.paparazzi" ->
+                    useModule("app.cash.paparazzi:paparazzi-gradle-plugin:${requested.version}")
+                "io.gitlab.arturbosch.detekt" ->
+                    useModule("io.gitlab.arturbosch.detekt:detekt-gradle-plugin:${requested.version}")
+                "com.google.dagger.hilt.android" ->
+                    useModule("com.google.dagger:hilt-android-gradle-plugin:${requested.version}")
+            }
+        }
+    }
     repositories {
         google {
             content {
@@ -7,7 +26,9 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
-        mavenCentral()
+        // The GCS mirror is a complete Central mirror without Central's intermittent
+        // 429s; the Plugin Portal remains for the few plugin-only artifacts (ktlint).
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         gradlePluginPortal()
     }
 }
@@ -17,7 +38,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        mavenCentral()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
     }
 }
 

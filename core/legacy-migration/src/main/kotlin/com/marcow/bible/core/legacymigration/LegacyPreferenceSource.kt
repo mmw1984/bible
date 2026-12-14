@@ -7,6 +7,9 @@ package com.marcow.bible.core.legacymigration
  * tested on the JVM: `SharedPreferences` needs a `Context`, and CI has no emulator to run it on.
  */
 interface LegacyPreferenceSource {
+    /** Whether the legacy file carries anything worth importing; defaults true for test fakes. */
+    fun hasLegacyData(): Boolean = true
+
     fun string(key: String): String?
 
     fun int(key: String): Int?

@@ -1,18 +1,24 @@
 package com.marcow.bible
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
+import com.marcow.bible.core.datastore.SettingsRepository
+import com.marcow.bible.core.model.AppLocale
 import com.marcow.bible.core.network.openrouter.OpenRouterAuthManager
 import com.marcow.bible.core.network.openrouter.OpenRouterCallbackForwarder
 import com.marcow.bible.startup.LegacyImportStartup
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -65,11 +71,15 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var callbacks: OpenRouterCallbackForwarder
 
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { keepSplash }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         openRouterSession(intent)
+        applyStoredLocale()
         lifecycleScope.launch {
             withTimeoutOrNull(STARTUP_IMPORT_TIMEOUT_MS) {
                 legacyImportStartup.awaitReady()
@@ -96,6 +106,31 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { callbacks.forwardFrom(intent) }
     }
 
+    /**
+     * Applies the app's language to the activity resources, including Dialog windows. Compose-only
+     * `LocalContext` overrides do not reach a Dialog, which is why the search sheet was English while
+     * the reader behind it was Chinese.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        val configuration = Configuration(newBase.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(activeLocale.languageTag))
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
+
+    private fun applyStoredLocale() {
+        lifecycleScope.launch {
+            settingsRepository.settings
+                .distinctUntilChanged()
+                .collect { settings ->
+                    if (settings.locale != activeLocale) {
+                        activeLocale = settings.locale
+                        recreate()
+                    }
+                }
+        }
+    }
+
     /** Dart's `initialize()` for Android: the launch intent's link, then the parked exchange. */
     private fun openRouterSession(launchIntent: Intent) {
         lifecycleScope.launch {
@@ -106,5 +141,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val STARTUP_IMPORT_TIMEOUT_MS = 5_000L
+
+        @Volatile
+        private var activeLocale: AppLocale = AppLocale.ZH_HANT
     }
 }

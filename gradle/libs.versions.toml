@@ -11,10 +11,10 @@
 # AGP 9 built-in Kotlin support in 2.2.21-2.0.5 / 2.3.4+, which need a newer Kotlin. Until AGP
 # and Kotlin move up together, `android.disallowKotlinSourceSets=false` in gradle.properties
 # suppresses the kotlin.sourceSets error that KSP 2.0.2 still triggers (google/ksp#2729).
-# AGP 9.1.0 is the floor for compileSdk 37: Compose 1.12.1 and androidx.hilt 1.4.0 both
-# declare minCompileSdk=37 in their AAR metadata, so the whole toolchain moves up together.
-# AGP 9.1.0 declares GRADLE_MIN_VERSION 9.3.1 (see gradle/wrapper/gradle-wrapper.properties).
-agp = "9.1.0"
+# AGP 9.3.1 is the floor for the minor-versioned compileSdk 37.0 platform: Compose 1.12.1
+# and androidx.hilt 1.4.0 both declare minCompileSdk=37 in their AAR metadata, and AGP
+# 9.1.0 still resolved that SDK as the nonexistent bare android-37 target.
+agp = "9.3.1"
 kotlin = "2.2.10" # KGP built into AGP 9.1.0
 ksp = "2.2.10-2.0.2" # the KSP release AGP pairs with KGP 2.2.10
 jdk = "17"

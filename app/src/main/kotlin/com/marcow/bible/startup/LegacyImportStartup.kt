@@ -1,5 +1,6 @@
 package com.marcow.bible.startup
 
+import com.marcow.bible.core.legacymigration.LegacyPreferenceSource
 import com.marcow.bible.core.legacymigration.LegacyPrefsImporter
 import com.marcow.bible.di.ApplicationScope
 import kotlinx.coroutines.CompletableDeferred
@@ -7,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -15,7 +17,8 @@ import javax.inject.Singleton
 @Singleton
 class LegacyImportStartup @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope,
-    private val importer: LegacyPrefsImporter,
+    private val importer: Provider<LegacyPrefsImporter>,
+    private val preferences: Provider<LegacyPreferenceSource>,
 ) {
     private val started = AtomicBoolean(false)
     private val completed = CompletableDeferred<Unit>()
@@ -30,7 +33,9 @@ class LegacyImportStartup @Inject constructor(
         if (!started.compareAndSet(false, true)) return
         appScope.launch {
             try {
-                importer.migrate()
+                if (preferences.get().hasLegacyData()) {
+                    importer.get().migrate()
+                }
             } catch (_: Exception) {
                 // Best effort: startup still continues and defaults remain usable.
             } finally {

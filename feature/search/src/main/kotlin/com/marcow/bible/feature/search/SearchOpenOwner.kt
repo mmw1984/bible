@@ -8,6 +8,7 @@ import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 
 /**
@@ -81,6 +82,14 @@ internal class SearchOpenOwner(host: ViewModelStoreOwner) :
             "A @HiltViewModel needs the ViewModelStoreOwner it is drawn over to publish a " +
                 "ViewModelProvider.Factory, because that is the only thing that can build one."
         }
+
+    /**
+     * The host's creation extras, including the saved-state owner key Lifecycle now requires when
+     * `hiltViewModel` builds a view model outside the host's own store.
+     */
+    override val defaultViewModelCreationExtras: CreationExtras =
+        (host as? HasDefaultViewModelProviderFactory)?.defaultViewModelCreationExtras
+            ?: CreationExtras.Empty
 
     /** What [rememberSearchViewModelForOpen] runs when the host stops drawing the sheet. */
     fun clear() = viewModelStore.clear()
