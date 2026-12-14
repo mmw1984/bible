@@ -2,6 +2,7 @@ package com.marcow.bible.core.designsystem.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,6 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.marcow.bible.core.designsystem.icons.AppGlyph
 import com.marcow.bible.core.designsystem.icons.drawAppGlyph
+import com.marcow.bible.core.designsystem.icons.lucideGlyphVector
 import com.marcow.bible.core.designsystem.theme.appColors
 
 /** A glyph at its natural size, mirroring `AppGlyphView`. */
@@ -24,18 +26,27 @@ fun AppGlyphView(
     size: Dp = 20.dp,
     contentDescription: String? = null,
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .then(
-                if (contentDescription != null) {
-                    Modifier.semantics { this.contentDescription = contentDescription }
-                } else {
-                    Modifier
-                },
-            )
-            .drawBehind { drawAppGlyph(glyph, color) },
-    )
+    if (glyph == AppGlyph.BOOK || glyph == AppGlyph.SPARKLES || glyph == AppGlyph.SUNRISE || glyph == AppGlyph.SETTINGS) {
+        Icon(
+            imageVector = lucideGlyphVector(glyph),
+            contentDescription = contentDescription,
+            tint = color,
+            modifier = modifier.size(size),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .size(size)
+                .then(
+                    if (contentDescription != null) {
+                        Modifier.semantics { this.contentDescription = contentDescription }
+                    } else {
+                        Modifier
+                    },
+                )
+                .drawBehind { drawAppGlyph(glyph, color) },
+        )
+    }
 }
 
 /**

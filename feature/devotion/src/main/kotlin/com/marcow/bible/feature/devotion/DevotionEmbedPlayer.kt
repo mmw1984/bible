@@ -6,6 +6,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,6 +85,14 @@ internal fun DevotionEmbedPlayer(url: String, onOpenUrl: (String) -> Unit, modif
             AndroidView(
                 factory = { context: Context ->
                     WebView(context).apply {
+                        // Compose attaches an `AndroidView` before measuring it; without explicit
+                        // match-parent params Chromium can lay the first page out against the tiny
+                        // pre-layout size and keep percentage heights collapsed even after the view
+                        // reaches its real 166 dp height.
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
                         // `setJavaScriptMode(JavaScriptMode.unrestricted)` in the Dart build: the widget
                         // is a page, and it does not run without script.
                         settings.javaScriptEnabled = true

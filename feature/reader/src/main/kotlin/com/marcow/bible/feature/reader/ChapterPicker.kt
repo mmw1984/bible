@@ -61,9 +61,12 @@ import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppTap
 import com.marcow.bible.core.designsystem.icons.AppGlyph
 import com.marcow.bible.core.designsystem.theme.AppFonts
+import com.marcow.bible.core.designsystem.theme.LocalAppHazeState
 import com.marcow.bible.core.designsystem.theme.SpringCurve
 import com.marcow.bible.core.designsystem.theme.appColors
 import com.marcow.bible.core.designsystem.theme.appRadii
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.hazeEffect
 
 /*
  * Where the chapter picker sits, mirroring the anchor arithmetic in `_showChapterPicker`
@@ -210,10 +213,9 @@ fun ChapterPickerBubble(
  * is reproduced with an [Animatable] rather than with `AnimatedVisibility`, because a popup's
  * content is composed once and has no enter transition to hook into.
  *
- * The `BackdropFilter(blur 24)` behind the surface is the one thing not carried over: Compose has no
- * backdrop equivalent, and blurring the bubble would blur the chapters inside it. The `.82` surface
- * is left to do the work, the same way `AppControlSurface` leaves its tint to carry the frosted look
- * below API 31.
+ * The `BackdropFilter(blur 24)` behind the surface is a Haze backdrop layer: the chapters inside
+ * stay sharp because only the sampled content underneath the bubble is blurred, then Flutter's `.82`
+ * surface tint is drawn over it.
  *
  * Snapshotting needs it on its own. A `Popup` is a window of its own and layoutlib draws only the
  * composition it is handed, so a golden of [ChapterPickerBubble] would be a golden of an empty frame;
@@ -232,6 +234,7 @@ internal fun ChapterPickerContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = appColors
+    val hazeState = LocalAppHazeState.current
     val shape = bubbleShape(appRadii.screen)
     // A preview and a golden render one frame, and `Animatable` anchors to the first frame it sees,
     // so a bubble that started at 0 would be captured at .82 scale and no alpha.
@@ -263,6 +266,16 @@ internal fun ChapterPickerContent(
                 alpha = chapterPickerFade(progress.value)
             }
             .clip(shape)
+            .then(
+                if (hazeState != null) {
+                    Modifier.hazeEffect(
+                        state = hazeState,
+                        style = HazeStyle(tints = emptyList(), blurRadius = PickerBlurRadius, noiseFactor = 0f),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .background(colors.surface.copy(alpha = BubbleSurfaceAlpha))
             .border(BorderStroke(BorderWidth, colors.line.copy(alpha = BubbleBorderAlpha)), shape)
             .padding(start = BubblePadding, top = BubblePadding, end = BubblePadding, bottom = BubbleBottomPadding),
@@ -463,3 +476,6 @@ private val HeaderSize = 15.sp
 
 /** The bubble's shape, spelled out once so the clip and the border agree on it. */
 private fun bubbleShape(radius: Dp): RoundedCornerShape = RoundedCornerShape(radius)
+
+/** `ImageFilter.blur(sigmaX: 24, sigmaY: 24)` behind Flutter's bubble. */
+private val PickerBlurRadius = 24.dp

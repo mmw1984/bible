@@ -26,9 +26,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.marcow.bible.core.designsystem.theme.AppColors
 import com.marcow.bible.core.designsystem.theme.appBlurEnabled
+import com.marcow.bible.core.designsystem.theme.LocalAppHazeState
 import com.marcow.bible.core.designsystem.theme.appColors
 import com.marcow.bible.core.designsystem.theme.appRadii
 import com.marcow.bible.core.designsystem.theme.tapAnimationSpec
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.hazeEffect
 
 /**
  * The frosted surface every control in the app is built on, mirroring `AppControlSurface` in
@@ -36,11 +39,9 @@ import com.marcow.bible.core.designsystem.theme.tapAnimationSpec
  *
  * Two modes, chosen by the stored navbar style exactly as the Flutter build chose them:
  *
- *  - blur: a translucent tint so the content behind shows through, with a softened border.
- *    The tint alone carries the frosted look: Flutter sampled the backdrop with a `BackdropFilter`,
- *    which blurs what is *behind* the control, while Compose's `Modifier.blur` blurs the layer it
- *    decorates — the control itself, including its glyph and label. Applying it here blurred every
- *    button's own content, so no blur is applied and the surface stays crisp.
+ *  - blur: Haze samples the content behind the control at Flutter's 18 dp radius, then a
+ *    translucent tint and softened border are drawn over it. `Modifier.blur` itself would blur the
+ *    control's own glyph and label, so the backdrop effect stays in this separate layer.
  *  - solid: an opaque fill.
  *
  * A selected control is always solid: the Flutter build skipped the blur for `selected` because a
@@ -58,12 +59,14 @@ fun AppControlSurface(
     verticalPadding: Dp? = null,
     selected: Boolean = false,
     emphasized: Boolean = false,
+    blurRadius: Dp = 18.dp,
     content: @Composable () -> Unit,
 ) {
     val colors = appColors
     val radii = appRadii
     val resolvedShape = shape ?: RoundedCornerShape(radii.control)
     val blur = appBlurEnabled && !selected
+    val hazeState = LocalAppHazeState.current
 
     val tint = if (blur) blurTint(colors, color, emphasized) else solidTint(colors, color, selected, emphasized)
     val stroke = if (blur) {
@@ -75,6 +78,16 @@ fun AppControlSurface(
     Box(
         modifier = modifier
             .clip(resolvedShape)
+            .then(
+                if (blur && hazeState != null) {
+                    Modifier.hazeEffect(
+                        state = hazeState,
+                        style = HazeStyle(tints = emptyList(), blurRadius = blurRadius, noiseFactor = 0f),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .background(tint, resolvedShape)
             .border(BorderStroke(1.dp, stroke), resolvedShape)
             .then(

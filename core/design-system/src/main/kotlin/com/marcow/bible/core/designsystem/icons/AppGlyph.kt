@@ -48,6 +48,8 @@ enum class AppGlyph {
     SEND,
     STOP,
     VERIFIED,
+    SPARKLES,
+    SUNRISE,
 }
 
 /**
@@ -153,27 +155,6 @@ fun DrawScope.drawAppGlyph(glyph: AppGlyph, color: Color) {
             rect(0.18f, 0.28f, 0.48f, 0.58f)
         }
 
-        AppGlyph.BOOK -> {
-            path(
-                listOf(
-                    point(0.12f, 0.2f),
-                    point(0.47f, 0.13f),
-                    point(0.47f, 0.83f),
-                    point(0.12f, 0.9f),
-                    point(0.12f, 0.2f),
-                ),
-            )
-            path(
-                listOf(
-                    point(0.88f, 0.2f),
-                    point(0.53f, 0.13f),
-                    point(0.53f, 0.83f),
-                    point(0.88f, 0.9f),
-                    point(0.88f, 0.2f),
-                ),
-            )
-        }
-
         AppGlyph.CLOSE -> {
             line(0.24f, 0.24f, 0.76f, 0.76f)
             line(0.76f, 0.24f, 0.24f, 0.76f)
@@ -191,15 +172,6 @@ fun DrawScope.drawAppGlyph(glyph: AppGlyph, color: Color) {
         AppGlyph.FORWARD -> {
             line(0.16f, 0.5f, 0.83f, 0.5f)
             path(listOf(point(0.58f, 0.2f), point(0.83f, 0.5f), point(0.58f, 0.8f)))
-        }
-
-        AppGlyph.SETTINGS -> {
-            circle(0.5f, 0.5f, 0.12f)
-            circle(0.5f, 0.5f, 0.29f)
-            line(0.5f, 0.1f, 0.5f, 0.22f)
-            line(0.5f, 0.78f, 0.5f, 0.9f)
-            line(0.1f, 0.5f, 0.22f, 0.5f)
-            line(0.78f, 0.5f, 0.9f, 0.5f)
         }
 
         AppGlyph.DELETE -> {
@@ -296,5 +268,8 @@ fun DrawScope.drawAppGlyph(glyph: AppGlyph, color: Color) {
             circle(0.5f, 0.5f, 0.34f)
             path(listOf(point(0.31f, 0.52f), point(0.45f, 0.66f), point(0.7f, 0.38f)))
         }
+
+        // These three are Lucide shapes and are rendered from [lucideGlyphVector] instead.
+        AppGlyph.BOOK, AppGlyph.SPARKLES, AppGlyph.SUNRISE, AppGlyph.SETTINGS -> Unit
     }
 }

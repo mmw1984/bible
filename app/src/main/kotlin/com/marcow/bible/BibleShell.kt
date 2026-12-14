@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,10 +44,12 @@ import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppTap
 import com.marcow.bible.core.designsystem.icons.AppGlyph
 import com.marcow.bible.core.designsystem.theme.AppTheme
+import com.marcow.bible.core.designsystem.theme.LocalAppHazeState
 import com.marcow.bible.core.designsystem.theme.appColors
 import com.marcow.bible.core.model.AppSettings
 import com.marcow.bible.core.model.ReadingMode
 import com.marcow.bible.feature.aichat.AiChatRoute
+import com.marcow.bible.feature.aichat.AiChatViewModel
 import com.marcow.bible.feature.aichat.ScriptureHandoff
 import com.marcow.bible.feature.devotion.DevotionRoute
 import com.marcow.bible.feature.library.LibraryDestination
@@ -64,7 +67,11 @@ import com.marcow.bible.feature.reader.ReaderRoute
 import com.marcow.bible.feature.reader.ReaderViewModel
 import com.marcow.bible.feature.reader.WideThreshold
 import com.marcow.bible.feature.search.SearchHost
+import com.marcow.bible.feature.settings.AiSettingsState
 import com.marcow.bible.feature.settings.SettingsRoute
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 /** The reader tab, mirroring `AppNavTab.bible` in the Flutter shell. */
 const val BIBLE_ROUTE = "bible"
@@ -97,14 +104,20 @@ private fun AppNavTab.route(): String = when (this) {
 fun BibleApp(
     shellViewModel: BibleShellViewModel = hiltViewModel(),
     readerViewModel: ReaderViewModel = hiltViewModel(),
+    aiChatViewModel: AiChatViewModel = hiltViewModel(),
 ) {
     val settings by shellViewModel.settings.collectAsStateWithLifecycle()
+    val hazeState = rememberHazeState()
     AppTheme.BibleTheme(settings = settings, isSystemDark = isSystemInDarkTheme()) {
-        BibleHome(
-            settings = settings,
-            shellViewModel = shellViewModel,
-            readerViewModel = readerViewModel,
-        )
+        CompositionLocalProvider(LocalAppHazeState provides hazeState) {
+            BibleHome(
+                settings = settings,
+                shellViewModel = shellViewModel,
+                readerViewModel = readerViewModel,
+                aiChatViewModel = aiChatViewModel,
+                hazeState = hazeState,
+            )
+        }
     }
 }
 
@@ -127,10 +140,13 @@ fun BibleHome(
     settings: AppSettings,
     shellViewModel: BibleShellViewModel,
     readerViewModel: ReaderViewModel,
+    aiChatViewModel: AiChatViewModel,
+    hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
     val readerState by readerViewModel.state.collectAsStateWithLifecycle()
+    val aiChatState by aiChatViewModel.state.collectAsStateWithLifecycle()
     var searchOpen by remember { mutableStateOf(false) }
     var handoff by remember { mutableStateOf<ScriptureHandoff?>(null) }
     var searchOrigin by remember { mutableStateOf<SearchOrigin?>(null) }
@@ -170,7 +186,7 @@ fun BibleHome(
         NavHost(
             navController = navController,
             startDestination = BIBLE_ROUTE,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
         ) {
             composable(
                 route = BIBLE_ROUTE,
@@ -229,13 +245,26 @@ fun BibleHome(
                     embedded = true,
                     handoff = handoff,
                     onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
+                    viewModel = aiChatViewModel,
                 )
             }
             composable(route = DEVOTION_ROUTE) {
                 DevotionRoute(bottomClearance = clearance)
             }
             composable(route = SETTINGS_ROUTE) {
-                SettingsRoute(onBack = { navController.popBackStack() })
+                SettingsRoute(
+                    onBack = { navController.popBackStack() },
+                    aiSettings = AiSettingsState(
+                        signedIn = aiChatState.signedIn,
+                        authError = aiChatState.authError,
+                        modelId = aiChatState.modelId,
+                        hasConversation = aiChatState.messages.isNotEmpty(),
+                    ),
+                    onOpenRouterSignIn = aiChatViewModel::beginSignIn,
+                    onOpenRouterSignOut = aiChatViewModel::signOut,
+                    onSaveModel = aiChatViewModel::setModel,
+                    onClearConversation = aiChatViewModel::clear,
+                )
             }
             libraryRoute(
                 navController = navController,

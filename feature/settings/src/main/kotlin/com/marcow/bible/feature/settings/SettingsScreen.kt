@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.pm.PackageManager.PackageInfoFlags
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,19 +24,31 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcow.bible.core.designsystem.R
+import com.marcow.bible.core.designsystem.components.AppButton
 import com.marcow.bible.core.designsystem.components.AppChoice
+import com.marcow.bible.core.designsystem.components.AppControlSurface
+import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppGlyphButton
 import com.marcow.bible.core.designsystem.components.AppSegmented
 import com.marcow.bible.core.designsystem.icons.AppGlyph
@@ -43,6 +57,15 @@ import com.marcow.bible.core.model.AppLocale
 import com.marcow.bible.core.model.AppSettings
 import com.marcow.bible.core.model.NavBarStyle
 import com.marcow.bible.core.model.ThemeMode
+
+
+/** The AI-owned state the settings page displays, kept here so the screen remains a pure function. */
+data class AiSettingsState(
+    val signedIn: Boolean,
+    val authError: String?,
+    val modelId: String,
+    val hasConversation: Boolean,
+)
 
 /**
  * The app settings page, ported from `AiSettingsPage` + `_AppearanceSettings` in
@@ -64,6 +87,11 @@ fun SettingsScreen(
     onShowNavbarChange: (Boolean) -> Unit,
     onShowDevotionChange: (Boolean) -> Unit,
     onBack: () -> Unit,
+    aiSettings: AiSettingsState? = null,
+    onOpenRouterSignIn: () -> Unit = {},
+    onOpenRouterSignOut: () -> Unit = {},
+    onSaveModel: (String) -> Unit = {},
+    onClearConversation: () -> Unit = {},
 ) {
     val colors = appColors
     // The window is edge to edge, so the two insets `SafeArea(bottom: false)` used to provide are
@@ -148,6 +176,20 @@ fun SettingsScreen(
                         fontSize = 12.sp,
                     )
                 }
+                if (aiSettings != null) {
+                    Spacer(Modifier.height(28.dp))
+                    OpenRouterSettings(
+                        state = aiSettings,
+                        onSignIn = onOpenRouterSignIn,
+                        onSignOut = onOpenRouterSignOut,
+                        onSaveModel = onSaveModel,
+                    )
+                    Spacer(Modifier.height(28.dp))
+                    DangerZoneSettings(
+                        enabled = aiSettings.hasConversation,
+                        onClearConversation = onClearConversation,
+                    )
+                }
             }
         }
     }
@@ -195,6 +237,199 @@ private fun SettingsTopBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun OpenRouterSettings(
+    state: AiSettingsState,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onSaveModel: (String) -> Unit,
+) {
+    val colors = appColors
+    var model by remember(state.modelId) { mutableStateOf(state.modelId) }
+
+    SettingsLabel(stringResource(R.string.open_router_connection))
+    Spacer(Modifier.height(8.dp))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .background(colors.surface, RoundedCornerShape(14.dp))
+            .border(1.dp, colors.line, RoundedCornerShape(14.dp))
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppGlyphView(
+            glyph = if (state.signedIn) AppGlyph.CHECK else AppGlyph.LOGIN,
+            color = colors.ink,
+            size = 17.dp,
+        )
+        Spacer(Modifier.width(9.dp))
+        Text(
+            text = stringResource(if (state.signedIn) R.string.connected_securely else R.string.not_signed_in),
+            color = colors.ink,
+            fontSize = 12.sp,
+            modifier = Modifier.weight(1f),
+        )
+        SmallAction(
+            label = stringResource(if (state.signedIn) R.string.logout else R.string.login),
+            onClick = if (state.signedIn) onSignOut else onSignIn,
+        )
+    }
+    if (!state.signedIn && state.authError != null) {
+        Spacer(Modifier.height(9.dp))
+        ErrorPanel(state.authError)
+    }
+    Spacer(Modifier.height(22.dp))
+    SettingsLabel(stringResource(R.string.model_id))
+    Spacer(Modifier.height(8.dp))
+    AppControlSurface(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        color = colors.surfaceRaised.copy(alpha = 0.72f),
+        horizontalPadding = 13.dp,
+        verticalPadding = 5.dp,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(
+                value = model,
+                onValueChange = { model = it },
+                singleLine = true,
+                textStyle = TextStyle(color = colors.ink, fontSize = 14.sp, lineHeight = 20.sp),
+                modifier = Modifier.weight(1f),
+            ) { innerTextField ->
+                Box {
+                    if (model.isEmpty()) {
+                        Text(
+                            text = "openrouter/free",
+                            color = colors.muted,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            SmallAction(label = stringResource(R.string.save_model), onClick = { onSaveModel(model) })
+        }
+    }
+    Spacer(Modifier.height(7.dp))
+    Text(
+        text = stringResource(R.string.model_helper),
+        color = colors.faint,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+    )
+}
+
+@Composable
+private fun SmallAction(label: String, onClick: () -> Unit) {
+    AppButton(
+        onClick = onClick,
+        color = appColors.surfaceRaised.copy(alpha = 0.68f),
+        horizontalPadding = 11.dp,
+        verticalPadding = 7.dp,
+    ) {
+        Box(modifier = Modifier.heightIn(min = 18.dp), contentAlignment = Alignment.Center) {
+            Text(text = label, color = appColors.ink, fontSize = 11.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun ErrorPanel(message: String) {
+    val colors = appColors
+    Text(
+        text = message,
+        color = colors.danger,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.dangerSurface, RoundedCornerShape(14.dp))
+            .border(1.dp, colors.danger.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .padding(11.dp),
+    )
+}
+
+@Composable
+private fun DangerZoneSettings(enabled: Boolean, onClearConversation: () -> Unit) {
+    val colors = appColors
+    var confirming by remember { mutableStateOf(false) }
+
+    SettingsLabel(stringResource(R.string.clear_conversation))
+    Spacer(Modifier.height(8.dp))
+    AppControlSurface(
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surfaceRaised.copy(alpha = 0.55f),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled) { confirming = true }
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.clear_conversation),
+                    color = if (enabled) colors.danger else colors.muted,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.W600,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.clear_conversation_body),
+                    color = colors.faint,
+                    fontSize = 11.sp,
+                )
+            }
+            AppGlyphView(
+                glyph = AppGlyph.DELETE,
+                color = if (enabled) colors.danger else colors.faint,
+                size = 18.dp,
+            )
+        }
+    }
+
+    if (confirming) {
+        Dialog(onDismissRequest = { confirming = false }) {
+            AppControlSurface(
+                color = colors.surface,
+                shape = RoundedCornerShape(28.dp),
+                padding = 22.dp,
+            ) {
+                Column {
+                    Text(
+                        text = stringResource(R.string.clear_conversation_question),
+                        color = colors.ink,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.W600,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.clear_conversation_body),
+                        color = colors.muted,
+                        fontSize = 13.sp,
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        SmallAction(label = stringResource(R.string.cancel), onClick = { confirming = false })
+                        Spacer(Modifier.width(8.dp))
+                        SmallAction(
+                            label = stringResource(R.string.clear),
+                            onClick = {
+                                confirming = false
+                                onClearConversation()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun appearanceChoices(): List<AppChoice<ThemeMode>> = listOf(
     AppChoice(ThemeMode.LIGHT, stringResource(R.string.light)),
     AppChoice(ThemeMode.DARK, stringResource(R.string.dark)),
@@ -207,13 +442,13 @@ private fun navbarStyleChoices(): List<AppChoice<NavBarStyle>> = listOf(
 )
 
 /**
- * Flutter hardcoded `'中文'` and `'English'` here, so a Chinese UI offered a Chinese label beside
- * an English one. The ARB has both words, so they are localized like the rest of the page.
+ * Flutter hardcoded `'中文'` and `'English'` here, so the second option stays Latin even in a
+ * Chinese UI.
  */
 @Composable
 private fun localeChoices(): List<AppChoice<AppLocale>> = listOf(
     AppChoice(AppLocale.ZH_HANT, stringResource(R.string.chinese)),
-    AppChoice(AppLocale.EN, stringResource(R.string.english)),
+    AppChoice(AppLocale.EN, "English"),
 )
 
 @Composable

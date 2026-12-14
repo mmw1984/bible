@@ -13,7 +13,16 @@ import com.marcow.bible.core.model.AppSettings
  * hands the screen nothing but state and callbacks, so the page stays testable without a Hilt graph.
  */
 @Composable
-fun SettingsRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsRoute(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    aiSettings: AiSettingsState? = null,
+    onOpenRouterSignIn: () -> Unit = {},
+    onOpenRouterSignOut: () -> Unit = {},
+    onSaveModel: (String) -> Unit = {},
+    onClearConversation: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val settings by viewModel.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     Box(modifier = modifier) {
         SettingsScreen(
@@ -24,6 +33,11 @@ fun SettingsRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: 
             onShowNavbarChange = viewModel::setShowNavbar,
             onShowDevotionChange = viewModel::setShowDevotion,
             onBack = onBack,
+            aiSettings = aiSettings,
+            onOpenRouterSignIn = onOpenRouterSignIn,
+            onOpenRouterSignOut = onOpenRouterSignOut,
+            onSaveModel = onSaveModel,
+            onClearConversation = onClearConversation,
         )
     }
 }

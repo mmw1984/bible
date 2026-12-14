@@ -64,10 +64,8 @@ enum class AppNavTab {
 /**
  * One entry in the bar, mirroring `NavBarItem` in `app_navbar.dart:38`.
  *
- * [glyph] is an [AppGlyph] rather than the Lucide icon Flutter drew: using Material icons instead
- * would change the icon language of the whole app, which is the one thing Phase 1 must not do.
- * That is also why the Ask tab shows the chat glyph and Devotions the sun — the app's own glyph set
- * has no `sparkles` / `sunrise`, and adding them is a design-system change rather than a shell one.
+ * [glyph] is the Lucide shape Flutter drew where Flutter used Lucide directly: `sparkles` for Ask
+ * and `sunrise` for Devotions, with the app's book shape retained for the Bible tab.
  */
 data class AppNavBarItem(val tab: AppNavTab, val label: String, val glyph: AppGlyph)
 
@@ -81,9 +79,9 @@ data class AppNavBarItem(val tab: AppNavTab, val label: String, val glyph: AppGl
 @Composable
 fun navBarItems(showDevotion: Boolean): List<AppNavBarItem> {
     val bible = AppNavBarItem(AppNavTab.BIBLE, stringResource(R.string.tab_bible), AppGlyph.BOOK)
-    val ask = AppNavBarItem(AppNavTab.ASK, stringResource(R.string.tab_ask), AppGlyph.CHAT)
+    val ask = AppNavBarItem(AppNavTab.ASK, stringResource(R.string.tab_ask), AppGlyph.SPARKLES)
     if (!showDevotion) return listOf(bible, ask)
-    val devotion = AppNavBarItem(AppNavTab.DEVOTION, stringResource(R.string.tab_devotion), AppGlyph.SUN)
+    val devotion = AppNavBarItem(AppNavTab.DEVOTION, stringResource(R.string.tab_devotion), AppGlyph.SUNRISE)
     return listOf(bible, ask, devotion)
 }
 

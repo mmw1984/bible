@@ -151,6 +151,7 @@ fun ReaderScreen(
                                 mode = state.mode,
                                 verseSize = layout.verseSize,
                                 onLongPress = { actionVerse = verses[index] },
+                                modifier = Modifier.padding(horizontal = layout.horizontal),
                             )
                         }
                     }

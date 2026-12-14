@@ -1,9 +1,11 @@
 package com.marcow.bible.feature.search.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -181,11 +183,20 @@ private fun SignInAction(onSignIn: () -> Unit) {
  */
 @Composable
 internal fun SearchHint(modifier: Modifier = Modifier) {
-    CenteredMessage(
-        text = stringResource(R.string.search_hint_body),
-        verticalPadding = HINT_PADDING,
-        modifier = modifier,
-    )
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.search_hint_body),
+            textAlign = TextAlign.Center,
+            color = appColors.faint,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.W500,
+            lineHeight = 21.sp,
+            modifier = Modifier.padding(HINT_PADDING),
+        )
+    }
 }
 
 /**

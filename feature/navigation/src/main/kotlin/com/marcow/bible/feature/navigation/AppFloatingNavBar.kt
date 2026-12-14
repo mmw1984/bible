@@ -101,6 +101,7 @@ fun AppFloatingNavBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = AppNavBarHorizontalInset),
+                contentAlignment = Alignment.Center,
             ) {
                 val pillWidth = navBarPillWidth(maxWidth, items.size)
                 AppControlSurface(
