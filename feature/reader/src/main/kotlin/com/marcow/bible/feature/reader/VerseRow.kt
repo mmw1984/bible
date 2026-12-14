@@ -15,6 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -24,6 +30,7 @@ import com.marcow.bible.core.designsystem.theme.AppFonts
 import com.marcow.bible.core.designsystem.theme.appColors
 import com.marcow.bible.core.model.ReadingMode
 import com.marcow.bible.core.model.VersePair
+import kotlinx.coroutines.delay
 
 /**
  * One verse, mirroring `_VerseRow` in `legacy/flutter/lib/main.dart:1522`.
@@ -95,6 +102,19 @@ fun VerseRow(
  */
 @Composable
 private fun VerseText(verse: VersePair, mode: ReadingMode, verseSize: TextUnit, modifier: Modifier = Modifier) {
+    var animationActive by remember { mutableStateOf(false) }
+    var lastMode by remember { mutableStateOf(mode) }
+    val modeChanged = lastMode != mode
+
+    if (!modeChanged && !animationActive) {
+        // `AnimatedContent` is expensive even when its target never changes: every row keeps an
+        // animation scope and transition layer alive while the chapter scrolls. It is only needed
+        // for the rows already visible when the reading mode changes; a settled or newly composed
+        // verse can draw its text directly with no behavioural difference.
+        VerseTextContent(verse = verse, shown = mode, verseSize = verseSize, modifier = modifier)
+        return
+    }
+
     AnimatedContent(
         targetState = mode,
         modifier = modifier,
@@ -110,39 +130,59 @@ private fun VerseText(verse: VersePair, mode: ReadingMode, verseSize: TextUnit, 
         },
         label = "verseText",
     ) { shown ->
-        Column {
-            if (shown.showsChinese) {
-                Text(
-                    text = verse.zh,
-                    color = appColors.ink,
-                    fontFamily = AppFonts.NotoSerifTC,
-                    fontSize = verseSize,
-                    lineHeight = verseSize * ReaderChrome.verseLineHeight,
-                )
-            }
-            if (shown == ReadingMode.BILINGUAL) {
-                Spacer(Modifier.height(ReaderChrome.verseEnglishGap))
-            }
-            if (shown.showsEnglish) {
-                // The English line is the smaller half of a bilingual pair and the whole of an English
-                // reading, which is why it has its own size and its own line height.
-                val onlyEnglish = shown == ReadingMode.ENGLISH
-                Text(
-                    text = verse.en,
-                    color = if (onlyEnglish) appColors.ink else appColors.muted,
-                    fontFamily = AppFonts.OpenRunde,
-                    fontSize = if (onlyEnglish) {
-                        ReaderChrome.verseOnlyEnglishSize
-                    } else {
-                        ReaderChrome.verseEnglishSize
-                    },
-                    lineHeight = if (onlyEnglish) {
-                        ReaderChrome.verseOnlyEnglishSize * ReaderChrome.verseOnlyEnglishLineHeight
-                    } else {
-                        ReaderChrome.verseEnglishSize * ReaderChrome.verseEnglishLineHeight
-                    },
-                )
-            }
+        VerseTextContent(verse = verse, shown = shown, verseSize = verseSize)
+    }
+    if (modeChanged) {
+        SideEffect {
+            lastMode = mode
+            animationActive = true
+        }
+    }
+    LaunchedEffect(mode) {
+        delay(VerseSizeMillis + VerseAnimationSettleMillis)
+        animationActive = false
+    }
+}
+
+@Composable
+private fun VerseTextContent(
+    verse: VersePair,
+    shown: ReadingMode,
+    verseSize: TextUnit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        if (shown.showsChinese) {
+            Text(
+                text = verse.zh,
+                color = appColors.ink,
+                fontFamily = AppFonts.NotoSerifTC,
+                fontSize = verseSize,
+                lineHeight = verseSize * ReaderChrome.verseLineHeight,
+            )
+        }
+        if (shown == ReadingMode.BILINGUAL) {
+            Spacer(Modifier.height(ReaderChrome.verseEnglishGap))
+        }
+        if (shown.showsEnglish) {
+            // The English line is the smaller half of a bilingual pair and the whole of an English
+            // reading, which is why it has its own size and its own line height.
+            val onlyEnglish = shown == ReadingMode.ENGLISH
+            Text(
+                text = verse.en,
+                color = if (onlyEnglish) appColors.ink else appColors.muted,
+                fontFamily = AppFonts.OpenRunde,
+                fontSize = if (onlyEnglish) {
+                    ReaderChrome.verseOnlyEnglishSize
+                } else {
+                    ReaderChrome.verseEnglishSize
+                },
+                lineHeight = if (onlyEnglish) {
+                    ReaderChrome.verseOnlyEnglishSize * ReaderChrome.verseOnlyEnglishLineHeight
+                } else {
+                    ReaderChrome.verseEnglishSize * ReaderChrome.verseEnglishLineHeight
+                },
+            )
         }
     }
 }
@@ -156,6 +196,9 @@ private const val VerseSwitchExitMillis = 140
 
 /** The `AnimatedSize` around it, which is what kept a long chapter from snapping to its new height. */
 private const val VerseSizeMillis = 240
+
+/** A small margin after the longest transition before rows drop the animation container. */
+private const val VerseAnimationSettleMillis = 50L
 
 /** `Offset(.018, 0)`, the slide as a fraction of the text's own width. */
 private const val VerseSwitchSlideFraction = 0.018f
