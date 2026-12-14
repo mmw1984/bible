@@ -1,3 +1,5 @@
+@file:Suppress("MaxLineLength")
+
 package com.marcow.bible.core.designsystem.icons
 
 import androidx.compose.ui.graphics.Color
@@ -53,6 +55,16 @@ fun lucideGlyphVector(glyph: AppGlyph): ImageVector = ImageVector.Builder(
             "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
             "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7",
             "M7 3v4a1 1 0 0 0 1 1h7",
+        )
+
+        AppGlyph.CLOUD -> lucidePath(
+            "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z",
+        )
+
+        AppGlyph.CLOUD_OFF -> lucidePath(
+            "M2 2l20 20",
+            "M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193",
+            "M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07",
         )
 
         AppGlyph.SETTINGS -> lucidePath(

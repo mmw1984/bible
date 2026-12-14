@@ -17,6 +17,16 @@ import com.marcow.bible.core.designsystem.icons.drawAppGlyph
 import com.marcow.bible.core.designsystem.icons.lucideGlyphVector
 import com.marcow.bible.core.designsystem.theme.appColors
 
+private val LucideGlyphs = setOf(
+    AppGlyph.BOOK,
+    AppGlyph.SPARKLES,
+    AppGlyph.SUNRISE,
+    AppGlyph.SAVE,
+    AppGlyph.SETTINGS,
+    AppGlyph.CLOUD,
+    AppGlyph.CLOUD_OFF,
+)
+
 /** A glyph at its natural size, mirroring `AppGlyphView`. */
 @Composable
 fun AppGlyphView(
@@ -26,13 +36,7 @@ fun AppGlyphView(
     size: Dp = 20.dp,
     contentDescription: String? = null,
 ) {
-    if (
-        glyph == AppGlyph.BOOK ||
-        glyph == AppGlyph.SPARKLES ||
-        glyph == AppGlyph.SUNRISE ||
-        glyph == AppGlyph.SAVE ||
-        glyph == AppGlyph.SETTINGS
-    ) {
+    if (glyph in LucideGlyphs) {
         Icon(
             imageVector = lucideGlyphVector(glyph),
             contentDescription = contentDescription,
