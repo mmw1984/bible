@@ -12,6 +12,7 @@ import com.marcow.bible.core.model.AppSettings
  * The settings destination as the navigation host sees it: it owns the [SettingsViewModel] and
  * hands the screen nothing but state and callbacks, so the page stays testable without a Hilt graph.
  */
+@Suppress("LongParameterList")
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,

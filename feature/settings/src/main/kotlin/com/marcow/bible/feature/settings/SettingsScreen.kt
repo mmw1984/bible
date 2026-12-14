@@ -57,14 +57,6 @@ import com.marcow.bible.core.model.AppSettings
 import com.marcow.bible.core.model.NavBarStyle
 import com.marcow.bible.core.model.ThemeMode
 
-/** The AI-owned state the settings page displays, kept here so the screen remains a pure function. */
-data class AiSettingsState(
-    val signedIn: Boolean,
-    val authError: String?,
-    val modelId: String,
-    val hasConversation: Boolean,
-)
-
 /**
  * The app settings page, ported from `AiSettingsPage` + `_AppearanceSettings` in
  * `legacy/flutter/lib/ai_chat_page.dart`.
@@ -76,6 +68,7 @@ data class AiSettingsState(
  *
  * One callback per control, so each write says which setting it changes and nothing else.
  */
+@Suppress("LongParameterList")
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
