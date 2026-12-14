@@ -69,6 +69,9 @@ interface ReadingProgressDao {
     @Query("SELECT * FROM reading_progress ORDER BY updated_at DESC")
     suspend fun allProgress(): List<ReadingProgressEntity>
 
+    @Query("SELECT * FROM reading_progress ORDER BY updated_at DESC LIMIT 1")
+    suspend fun latestProgress(): ReadingProgressEntity?
+
     @Upsert
     suspend fun upsert(progress: ReadingProgressEntity)
 

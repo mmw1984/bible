@@ -244,7 +244,7 @@ class ReaderViewModel @Inject constructor(
             _state.update { it.copy(loading = false, failed = true) }
             return
         }
-        val target = mostRecentPosition(books) { bibleRepository.progress(it.id) } ?: position
+        val target = bibleRepository.latestProgress()?.let { positionForProgress(books, it) } ?: position
         openLatest(target, restoreScroll = true)
     }
 

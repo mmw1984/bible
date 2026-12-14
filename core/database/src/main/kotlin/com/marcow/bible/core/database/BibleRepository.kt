@@ -44,6 +44,9 @@ class BibleRepository @Inject constructor(
     /** The stored position for [bookId], or null when the book was never opened. */
     suspend fun progress(bookId: String): ReadingProgress? = readingProgressDao.progress(bookId)?.toDomain()
 
+    /** The newest stored position, which is what the reader reopens. */
+    suspend fun latestProgress(): ReadingProgress? = readingProgressDao.latestProgress()?.toDomain()
+
     suspend fun saveProgress(progress: ReadingProgress) = readingProgressDao.upsert(
         ReadingProgressEntity.fromDomain(progress),
     )
