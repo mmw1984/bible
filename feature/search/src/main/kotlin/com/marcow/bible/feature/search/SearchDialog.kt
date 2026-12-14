@@ -64,6 +64,9 @@ fun SearchDialog(
             // so there is no "outside" for the platform's own outside-tap dismissal to find.
             dismissOnClickOutside = false,
             usePlatformDefaultWidth = false,
+            // Flutter's dialog route measured from the screen origin; fitting the decor would
+            // start this window below the status bar and push the sheet down.
+            decorFitsSystemWindows = false,
         ),
         onDismissRequest = onDismiss,
     ) {

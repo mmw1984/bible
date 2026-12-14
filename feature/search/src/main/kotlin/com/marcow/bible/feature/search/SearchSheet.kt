@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.marcow.bible.core.database.SEARCH_RESULT_LIMIT
@@ -108,12 +112,22 @@ fun SearchSheet(
 ) {
     val colors = appColors
     val surfaceShape = RoundedCornerShape(appRadii.surface)
+    val layoutDirection = LocalLayoutDirection.current
+    val safePadding = WindowInsets.safeDrawing.asPaddingValues()
+    val imeOpen = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
+    val sheetPadding = PaddingValues(
+        start = maxOf(safePadding.calculateLeftPadding(layoutDirection), SHEET_INSET),
+        top = maxOf(safePadding.calculateTopPadding(), SHEET_INSET),
+        end = maxOf(safePadding.calculateRightPadding(layoutDirection), SHEET_INSET),
+        // The resized dialog window bottom already lands at the IME edge. Flutter nevertheless keeps
+        // its 10 dp minimum between the sheet and that edge, so only the visible minimum is added here.
+        bottom = maxOf(safePadding.calculateBottomPadding(), SHEET_INSET) + if (imeOpen) SHEET_INSET else 0.dp,
+    )
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(SHEET_INSET),
+            .padding(sheetPadding),
     ) {
         Column(
             modifier = Modifier
@@ -121,8 +135,8 @@ fun SearchSheet(
                 .fillMaxWidth()
                 .widthIn(max = SHEET_MAX_WIDTH)
                 .fillMaxHeight()
-                // Android already resizes the dialog above the IME. Subtracting the IME inset here
-                // as well double-counted it and collapsed the sheet into a compact card.
+                // The platform still resizes the dialog above the IME even in edge-to-edge mode;
+                // subtracting the inset again here collapses the sheet into a compact card.
                 .background(colors.canvas, surfaceShape)
                 .border(SHEET_BORDER_WIDTH, colors.line, surfaceShape)
                 // Flutter's dialog widget blocked the barrier from everything inside its own bounds,

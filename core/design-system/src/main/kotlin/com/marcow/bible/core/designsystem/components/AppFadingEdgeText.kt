@@ -162,14 +162,22 @@ private fun measureVisualWidth(
     return right
 }
 
+private fun String.indexOfFirstBreakOrEnd(start: Int): Int {
+    for (index in start until length) {
+        if (this[index].isWhitespace()) return index
+    }
+    return length
+}
+
 /**
- * Flutter's last-resort word split, made explicit.
+ * Flutter's line-break choice, made explicit.
  *
  * Android's line breaker does not expose Flutter's exact fallback: `LineBreak.Simple` moves an
  * overlong word whole onto the next line and clips it there instead of splitting it. Zero-width
- * spaces are not a safe substitute because the fallback glyph can consume measurable width. Measure
- * the widest prefix that fits the first line, break there, and let the remainder take the second
- * line; a single-line heading is left untouched because Flutter cannot split it vertically either.
+ * spaces are not a safe substitute because the fallback glyph can consume measurable width. Break at
+ * a word boundary when the overflowing word can fit a line by itself; otherwise measure the widest
+ * prefix that fits and split the overlong word there. A single-line heading is left untouched
+ * because Flutter cannot split it vertically either.
  */
 private fun flutterStyleBreak(
     textMeasurer: androidx.compose.ui.text.TextMeasurer,
@@ -185,9 +193,17 @@ private fun flutterStyleBreak(
         for (index in 1 until text.length) {
             if (widthOf(text.substring(0, index)) <= widthPx) best = index else break
         }
-        val first = text.substring(0, best).trimEnd()
-        val second = text.substring(best).trimStart()
-        if (best in 1 until text.length && first.isNotEmpty() && second.isNotEmpty()) {
+        val lastBreakOpportunity = text.substring(0, best).indexOfLast { it.isWhitespace() }
+        val wordStart = lastBreakOpportunity + 1
+        val wordEnd = text.indexOfFirstBreakOrEnd(wordStart)
+        val overflowingWord = text.substring(wordStart, wordEnd)
+        val useWordWrap = lastBreakOpportunity >= 0 &&
+            widthOf(overflowingWord) <= widthPx &&
+            text.substring(0, lastBreakOpportunity).isNotBlank()
+        val breakIndex = if (useWordWrap) lastBreakOpportunity else best
+        val first = text.substring(0, breakIndex).trimEnd()
+        val second = text.substring(breakIndex).trimStart()
+        if (breakIndex in 1 until text.length && first.isNotEmpty() && second.isNotEmpty()) {
             "$first\n$second"
         } else {
             null
