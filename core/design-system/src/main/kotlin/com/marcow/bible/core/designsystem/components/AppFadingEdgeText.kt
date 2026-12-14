@@ -1,7 +1,10 @@
 package com.marcow.bible.core.designsystem.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,24 +48,7 @@ fun AppFadingEdgeText(
     var overflowsWidth by remember { mutableStateOf(false) }
     val background = appColors.canvas
     val fadeWidth = with(LocalDensity.current) { FadeWidth.toPx() }
-    BoxWithConstraints(
-        modifier = modifier.drawWithContent {
-            drawContent()
-            if (overflowsWidth) {
-                val startX = (size.width - fadeWidth).coerceAtLeast(0f)
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        0f to Color.Transparent,
-                        1f to background,
-                        startX = startX,
-                        endX = size.width,
-                    ),
-                    topLeft = Offset(startX, 0f),
-                    size = Size(size.width - startX, size.height),
-                )
-            }
-        },
-    ) {
+    BoxWithConstraints(modifier = modifier) {
         val style = TextStyle(
             color = color,
             fontFamily = fontFamily,
@@ -76,19 +62,104 @@ fun AppFadingEdgeText(
         val brokenText = remember(text, widthPx, maxLines, style) {
             flutterStyleBreak(textMeasurer, text, style, widthPx, maxLines)
         }
-        Text(
-            text = brokenText,
-            color = color,
-            fontFamily = fontFamily,
-            fontSize = fontSize,
-            lineHeight = lineHeight,
-            fontWeight = fontWeight,
-            maxLines = maxLines,
-            overflow = TextOverflow.Clip,
-            onTextLayout = { overflowsWidth = it.didOverflowWidth },
-            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { this.text = AnnotatedString(text) },
-        )
+        val parts = brokenText.split('\n', limit = 2)
+        val explicitBreak = parts.size == 2
+        val maxVisualWidth = parts.maxOf { measureVisualWidth(textMeasurer, it, style) }
+        val explicitLineOverflow = explicitBreak && maxVisualWidth > widthPx + VisualOverflowTolerancePx
+        val fading = overflowsWidth || explicitLineOverflow
+        Box(
+            modifier = Modifier.drawWithContent {
+                drawContent()
+                if (fading) {
+                    val startX = (size.width - fadeWidth).coerceAtLeast(0f)
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            1f to background,
+                            startX = startX,
+                            endX = size.width,
+                        ),
+                        topLeft = Offset(startX, 0f),
+                        size = Size(size.width - startX, size.height),
+                    )
+                }
+            },
+        ) {
+            if (explicitBreak) {
+                val density = LocalDensity.current
+                Column(
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics { this.text = AnnotatedString(text) },
+                ) {
+                    Text(
+                        text = parts[0],
+                        color = color,
+                        fontFamily = fontFamily,
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        fontWeight = fontWeight,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                    )
+                    val secondWidth = remember(parts[1], style) { measureWidth(textMeasurer, parts[1], style) }
+                    Text(
+                        text = parts[1],
+                        color = color,
+                        fontFamily = fontFamily,
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        fontWeight = fontWeight,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.requiredWidth(with(density) { secondWidth.coerceAtMost(widthPx).toDp() }),
+                    )
+                }
+            } else {
+                Text(
+                    text = brokenText,
+                    color = color,
+                    fontFamily = fontFamily,
+                    fontSize = fontSize,
+                    lineHeight = lineHeight,
+                    fontWeight = fontWeight,
+                    maxLines = maxLines,
+                    overflow = TextOverflow.Clip,
+                    onTextLayout = { overflowsWidth = it.didOverflowWidth },
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics { this.text = AnnotatedString(text) },
+                )
+            }
+        }
     }
+}
+private fun measureWidth(textMeasurer: androidx.compose.ui.text.TextMeasurer, text: String, style: TextStyle): Int =
+    textMeasurer.measure(
+        text = text,
+        style = style,
+        maxLines = 1,
+        softWrap = false,
+        constraints = Constraints(maxWidth = Constraints.Infinity),
+    ).size.width
+
+private fun measureVisualWidth(
+    textMeasurer: androidx.compose.ui.text.TextMeasurer,
+    text: String,
+    style: TextStyle,
+): Float {
+    val layout = textMeasurer.measure(
+        text = text,
+        style = style,
+        maxLines = 1,
+        softWrap = false,
+        constraints = Constraints(maxWidth = Constraints.Infinity),
+    )
+    var right = 0f
+    for (index in text.indices) {
+        if (!text[index].isWhitespace()) {
+            right = maxOf(right, layout.getBoundingBox(index).right)
+        }
+    }
+    return right
 }
 
 /**
@@ -107,13 +178,7 @@ private fun flutterStyleBreak(
     widthPx: Int,
     maxLines: Int,
 ): String {
-    fun widthOf(value: String): Int = textMeasurer.measure(
-        text = value,
-        style = style,
-        maxLines = 1,
-        softWrap = false,
-        constraints = Constraints(maxWidth = Constraints.Infinity),
-    ).size.width
+    fun widthOf(value: String): Int = measureWidth(textMeasurer, value, style)
 
     val broken = if (maxLines >= 2 && widthPx > 0 && widthOf(text) > widthPx) {
         var best = 0
@@ -134,3 +199,6 @@ private fun flutterStyleBreak(
 }
 
 private val FadeWidth = 24.dp
+
+// Rasterised glyph bounds differ by a few pixels between Flutter and Android at fractional densities.
+private const val VisualOverflowTolerancePx = 16
