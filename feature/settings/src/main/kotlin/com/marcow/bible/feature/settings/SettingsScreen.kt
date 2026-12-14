@@ -309,7 +309,13 @@ private fun OpenRouterSettings(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            SmallAction(label = stringResource(R.string.save_model), onClick = { onSaveModel(model) })
+            AppGlyphButton(
+                glyph = AppGlyph.SAVE,
+                label = stringResource(R.string.save_model),
+                onClick = { onSaveModel(model) },
+                size = 40.dp,
+                glyphSize = 19.dp,
+            )
         }
     }
     Spacer(Modifier.height(7.dp))

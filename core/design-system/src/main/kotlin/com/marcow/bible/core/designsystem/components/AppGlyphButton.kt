@@ -26,7 +26,7 @@ fun AppGlyphView(
     size: Dp = 20.dp,
     contentDescription: String? = null,
 ) {
-    if (glyph == AppGlyph.BOOK || glyph == AppGlyph.SPARKLES || glyph == AppGlyph.SUNRISE || glyph == AppGlyph.SETTINGS) {
+    if (glyph == AppGlyph.BOOK || glyph == AppGlyph.SPARKLES || glyph == AppGlyph.SUNRISE || glyph == AppGlyph.SAVE || glyph == AppGlyph.SETTINGS) {
         Icon(
             imageVector = lucideGlyphVector(glyph),
             contentDescription = contentDescription,

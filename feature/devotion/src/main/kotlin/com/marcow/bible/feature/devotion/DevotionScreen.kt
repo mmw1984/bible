@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.components.AppButton
 import com.marcow.bible.core.designsystem.components.AppControlSurface
+import com.marcow.bible.core.designsystem.components.AppFadingEdgeText
 import com.marcow.bible.core.designsystem.components.AppGlyphButton
 import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppTap
@@ -261,7 +262,7 @@ private fun DevotionMasthead(
             modifier = Modifier.fillMaxWidth().height(layout.mastheadHeight),
             contentAlignment = Alignment.BottomStart,
         ) {
-            Text(
+            AppFadingEdgeText(
                 text = stringResource(devotionScreenLabel(DevotionScreenLabel.TITLE)),
                 color = appColors.ink,
                 fontFamily = devotionTitleFamily(state.usesEnglishUi),
@@ -270,9 +271,6 @@ private fun DevotionMasthead(
                 // Flutter's `FontWeight.w500`, which is the weight this variable face was drawn at.
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                // Flutter's `TextOverflow.fade`, which Compose has no counterpart for, so a title
-                // wider than the window is cut with an ellipsis rather than a soft edge.
-                overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.height(DevotionChrome.BELOW_TITLE))

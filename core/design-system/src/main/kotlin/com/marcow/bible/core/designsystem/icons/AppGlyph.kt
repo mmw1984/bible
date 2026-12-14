@@ -45,6 +45,7 @@ enum class AppGlyph {
     CHECK,
     LOGIN,
     REFRESH,
+    SAVE,
     SEND,
     STOP,
     VERIFIED,
@@ -270,6 +271,6 @@ fun DrawScope.drawAppGlyph(glyph: AppGlyph, color: Color) {
         }
 
         // These three are Lucide shapes and are rendered from [lucideGlyphVector] instead.
-        AppGlyph.BOOK, AppGlyph.SPARKLES, AppGlyph.SUNRISE, AppGlyph.SETTINGS -> Unit
+        AppGlyph.BOOK, AppGlyph.SPARKLES, AppGlyph.SUNRISE, AppGlyph.SAVE, AppGlyph.SETTINGS -> Unit
     }
 }

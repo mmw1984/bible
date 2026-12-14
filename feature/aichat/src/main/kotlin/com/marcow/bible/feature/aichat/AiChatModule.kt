@@ -8,7 +8,7 @@ import com.marcow.bible.feature.aichat.domain.AiChatSignIn
 import com.marcow.bible.feature.aichat.domain.AiMemoryStore
 import com.marcow.bible.feature.aichat.domain.AskAiQuestion
 import com.marcow.bible.feature.aichat.domain.AskQuestionUseCase
-import com.marcow.bible.feature.aichat.domain.BlankAiMemoryStore
+import com.marcow.bible.feature.aichat.domain.FileAiMemoryStore
 import com.marcow.bible.feature.aichat.domain.OpenRouterChatSignIn
 import dagger.Binds
 import dagger.Module
@@ -23,10 +23,9 @@ import javax.inject.Singleton
  *
  * Three bindings, and every one is a seam rather than an implementation.
  *
- * [AiMemoryStore] is where the chat's memory lives, and `NATIVE_PLAN.md` §4.6 replaces the
- * `memory.md` / `transcript.jsonl` files with Room tables; until that lands the chat is bound to a store
- * that has neither, which is exactly the state the Flutter build was in on a fresh install — no history
- * and no memory to read.
+ * [AiMemoryStore] is where the chat's memory lives. Flutter kept it in `memory.md` and
+ * `transcript.jsonl`, so the shipped binding is the file-backed store rather than a blank placeholder:
+ * clearing, restoring and handing a conversation to the model are feature behaviour, not decoration.
  *
  * [AskAiQuestion] is the answering loop, bound so the view model takes the port. The view model is
  * where the reader's half of a turn lives and this is the model's half, and a stop landing between two
@@ -42,7 +41,7 @@ import javax.inject.Singleton
 abstract class AiChatModule {
     @Binds
     @Singleton
-    abstract fun bindAiMemoryStore(store: BlankAiMemoryStore): AiMemoryStore
+    abstract fun bindAiMemoryStore(store: FileAiMemoryStore): AiMemoryStore
 
     @Binds
     @Singleton

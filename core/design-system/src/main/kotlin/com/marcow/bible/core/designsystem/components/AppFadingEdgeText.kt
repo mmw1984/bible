@@ -1,0 +1,73 @@
+package com.marcow.bible.core.designsystem.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import com.marcow.bible.core.designsystem.theme.appColors
+
+/** Single-line or multi-line heading text whose clipped end fades like Flutter's TextOverflow.fade. */
+@Composable
+fun AppFadingEdgeText(
+    text: String,
+    color: Color,
+    fontFamily: FontFamily,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    fontWeight: FontWeight,
+    maxLines: Int,
+    modifier: Modifier = Modifier,
+) {
+    var overflowsWidth by remember { mutableStateOf(false) }
+    val background = appColors.canvas
+    val fadeWidth = with(LocalDensity.current) { FadeWidth.toPx() }
+    Box(
+        modifier = modifier.drawWithContent {
+            drawContent()
+            if (overflowsWidth) {
+                val startX = (size.width - fadeWidth).coerceAtLeast(0f)
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        0f to Color.Transparent,
+                        1f to background,
+                        startX = startX,
+                        endX = size.width,
+                    ),
+                    topLeft = Offset(startX, 0f),
+                    size = Size(size.width - startX, size.height),
+                )
+            }
+        },
+    ) {
+        Text(
+            text = text,
+            color = color,
+            fontFamily = fontFamily,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            fontWeight = fontWeight,
+            maxLines = maxLines,
+            overflow = TextOverflow.Clip,
+            onTextLayout = { overflowsWidth = it.didOverflowWidth },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private val FadeWidth = 24.dp

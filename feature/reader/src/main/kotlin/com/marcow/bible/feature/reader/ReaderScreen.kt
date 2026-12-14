@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.components.AppChoice
+import com.marcow.bible.core.designsystem.components.AppFadingEdgeText
 import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppSegmented
 import com.marcow.bible.core.designsystem.components.AppTap
@@ -305,7 +306,7 @@ private fun BookTitle(title: String, family: FontFamily, titleSize: TextUnit, mo
 @OptIn(ExperimentalTextApi::class)
 @Composable
 private fun BookTitleText(title: String, family: FontFamily, titleSize: TextUnit, modifier: Modifier = Modifier) {
-    Text(
+    AppFadingEdgeText(
         text = title,
         color = appColors.ink,
         fontFamily = family,
@@ -313,9 +314,6 @@ private fun BookTitleText(title: String, family: FontFamily, titleSize: TextUnit
         lineHeight = titleSize * ReaderChrome.titleLineHeight,
         fontWeight = FontWeight.Medium,
         maxLines = TitleMaxLines,
-        // Flutter's `overflow: TextOverflow.fade`, for which Compose has no counterpart, so the
-        // two-line title is cut with an ellipsis instead of a soft edge.
-        overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )
 }
