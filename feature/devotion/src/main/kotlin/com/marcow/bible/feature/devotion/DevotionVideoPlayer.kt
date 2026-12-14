@@ -166,6 +166,23 @@ internal fun DevotionVideoPlayer(
                                 // `rememberFrameReady`. Flutter hid its spinner on `_ytPlayer`'s
                                 // `onReady` for the same reason.
                                 webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                    ): Boolean {
+                                        // YouTube's logo and "Watch on YouTube" affordance are main-frame
+                                        // navigations out of the tiny embed document. Letting one proceed
+                                        // replaces the player with a refused watch page and trips the
+                                        // fallback; hand it to the browser instead, which is what the row
+                                        // under the player already offers explicitly.
+                                        val url = request?.url?.toString() ?: return false
+                                        if (request.isForMainFrame && (url.startsWith("https://") || url.startsWith("http://"))) {
+                                            onOpenUrl(url)
+                                            return true
+                                        }
+                                        return false
+                                    }
+
                                     override fun onReceivedError(
                                         view: WebView?,
                                         request: WebResourceRequest?,
