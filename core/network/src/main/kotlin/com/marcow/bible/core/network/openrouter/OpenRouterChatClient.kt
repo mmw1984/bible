@@ -1,5 +1,6 @@
 package com.marcow.bible.core.network.openrouter
 
+import com.marcow.bible.core.network.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -64,6 +65,7 @@ class HttpOpenRouterChatClient @Inject constructor(
 ) : OpenRouterChatClient {
     override suspend fun complete(request: ChatCompletionRequest): String {
         val bearer = openRouterBearer(session.apiKey()) ?: throw OpenRouterException.LoginRequired()
+        if (BuildConfig.DEBUG && bearer.startsWith(DEBUG_FAKE_KEY_PREFIX)) return debugFakeCompletion(request)
 
         val httpRequest = openRouterCompletionRequest(bearer, request.body)
 
@@ -218,6 +220,22 @@ private fun messageText(raw: JsonElement?): String? = (raw as? JsonPrimitive)
     ?.trim()
     ?.takeIf { it.isNotEmpty() }
 
+/**
+ * The deterministic completion used only by debug builds with a `debug-fake-` key.
+ *
+ * AI search has two concurrent requests: the references body carries `response_format`, the overview
+ * body does not. Returning schema-shaped JSON for the first and prose for the second lets the real
+ * production use-case chain run end to end — parsing, resolving, memory writes and UI rendering —
+ * without burning a real OpenRouter credential or weakening release behavior.
+ */
+private fun debugFakeCompletion(request: ChatCompletionRequest): String = if (request.body["response_format"] != null) {
+    """
+        {"scriptures":[{"bookId":"GEN","chapter":1,"verseStart":1,"verseEnd":3,"reason":"debug fake"}],"suggestedQuestions":["創世記點樣開始？"]}
+    """.trimIndent()
+} else {
+    "DEBUG_FAKE_OVERVIEW：呢段係 debug-only 假回應，用嚟驗證 AI search 寫入 memory。"
+}
+
 /** `Uri.parse('https://openrouter.ai/api/v1/chat/completions')` of `_send`. */
 private const val OPENROUTER_CHAT_COMPLETIONS = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -230,5 +248,6 @@ private const val HTTP_FORBIDDEN = 403
 
 /** `'X-OpenRouter-Title': 'Bible'`, so the provider attributes the traffic to this app. */
 private const val TITLE = "Bible"
+private const val DEBUG_FAKE_KEY_PREFIX = "debug-fake-"
 
 private val JSON_MEDIA_TYPE = "application/json".toMediaType()

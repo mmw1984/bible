@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -55,7 +56,7 @@ import kotlin.math.max
  */
 @Composable
 internal fun AiChatInitializing(failed: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.padding(PANEL_PADDING), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().padding(PANEL_PADDING), contentAlignment = Alignment.Center) {
         if (failed) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 AppGlyphView(glyph = AppGlyph.CLOUD_OFF, color = appColors.muted, size = FAILURE_GLYPH_SIZE)
@@ -92,7 +93,7 @@ internal fun AiChatInitializing(failed: Boolean, onRetry: () -> Unit, modifier: 
  */
 @Composable
 internal fun AiChatEmpty(scriptureReference: String?, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.padding(PANEL_PADDING), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().padding(PANEL_PADDING), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             AppGlyphView(glyph = AppGlyph.BOOK, color = appColors.faint, size = EMPTY_GLYPH_SIZE)
             Spacer(modifier = Modifier.height(EMPTY_LABEL_GAP))

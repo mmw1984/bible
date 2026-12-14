@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -56,8 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.components.AppControlSurface
 import com.marcow.bible.core.designsystem.components.AppGlyphView
@@ -156,6 +157,7 @@ fun ChapterPickerBubble(
     val windowWidth = configuration.screenWidthDp.dp
     val windowHeight = configuration.screenHeightDp.dp
     val bottomInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val topInset = with(density) { WindowInsets.statusBars.getTop(this) }
     val width = chapterPickerWidth(windowWidth)
     val rightMargin = with(density) {
         chapterPickerRightMargin(
@@ -173,7 +175,11 @@ fun ChapterPickerBubble(
     val offset = with(density) {
         IntOffset(
             x = (windowWidth - rightMargin - width).roundToPx(),
-            y = top.roundToPx(),
+            // The popup's zero is the top of the content view, while Flutter's localToGlobal
+            // arithmetic (and boundsInWindow) is in the full window including the status bar.
+            // Subtract the inset once here; adding the arithmetic unchanged double-counts it and
+            // drops the bubble by exactly the status-bar height.
+            y = top.roundToPx() - topInset,
         )
     }
 

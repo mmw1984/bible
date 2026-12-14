@@ -2,12 +2,12 @@ package com.marcow.bible.feature.devotion
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.ViewGroup
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -176,7 +176,9 @@ internal fun DevotionVideoPlayer(
                                         // fallback; hand it to the browser instead, which is what the row
                                         // under the player already offers explicitly.
                                         val url = request?.url?.toString() ?: return false
-                                        if (request.isForMainFrame && (url.startsWith("https://") || url.startsWith("http://"))) {
+                                        if (request.isForMainFrame &&
+                                            (url.startsWith("https://") || url.startsWith("http://"))
+                                        ) {
                                             onOpenUrl(url)
                                             return true
                                         }

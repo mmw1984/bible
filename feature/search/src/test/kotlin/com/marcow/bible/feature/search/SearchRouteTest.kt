@@ -5,8 +5,8 @@ import com.marcow.bible.core.datastore.SettingsRepository
 import com.marcow.bible.core.model.ScriptureHit
 import com.marcow.bible.core.network.openrouter.OpenRouterSession
 import com.marcow.bible.feature.search.domain.AiSearch
-import com.marcow.bible.feature.search.domain.AiSearchUpdate
 import com.marcow.bible.feature.search.domain.AiSearchMemory
+import com.marcow.bible.feature.search.domain.AiSearchUpdate
 import com.marcow.bible.feature.search.domain.TraditionalSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

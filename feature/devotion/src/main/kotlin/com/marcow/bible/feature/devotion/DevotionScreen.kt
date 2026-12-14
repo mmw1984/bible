@@ -268,8 +268,9 @@ private fun DevotionMasthead(
                 fontFamily = devotionTitleFamily(state.usesEnglishUi),
                 fontSize = layout.titleSize,
                 lineHeight = layout.titleSize * DevotionChrome.TITLE_LINE_HEIGHT,
-                // Flutter's `FontWeight.w500`, which is the weight this variable face was drawn at.
-                fontWeight = FontWeight.Medium,
+                // Flutter's w500 lives on the variable-font axis in the family; requesting Medium
+                // here would synthesise width on top of it.
+                fontWeight = FontWeight.Normal,
                 maxLines = 1,
             )
         }
@@ -518,7 +519,7 @@ internal fun FailureButton(label: String, onClick: () -> Unit, emphasized: Boole
  * reached the bundled serif in Flutter; "Devotions" is Latin and stayed in `Exposure`.
  */
 private fun devotionTitleFamily(usesEnglishUi: Boolean): FontFamily =
-    if (usesEnglishUi) AppFonts.Exposure else AppFonts.NotoSerifTC
+    if (usesEnglishUi) AppFonts.ExposureMedium else AppFonts.NotoSerifTcMedium
 
 /**
  * The seven sentences the page says for itself, in the order it says them.

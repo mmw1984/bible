@@ -1,8 +1,5 @@
 package com.marcow.bible.feature.search.domain
 
-import com.marcow.bible.feature.aichat.domain.AiMemoryStore
-import com.marcow.bible.feature.aichat.domain.AiMessage
-
 import com.marcow.bible.core.database.BibleDao
 import com.marcow.bible.core.database.BibleRepository
 import com.marcow.bible.core.database.BookEntity
@@ -13,6 +10,8 @@ import com.marcow.bible.core.database.VerseEntity
 import com.marcow.bible.core.network.openrouter.ChatCompletionRequest
 import com.marcow.bible.core.network.openrouter.OpenRouterChatClient
 import com.marcow.bible.core.network.openrouter.OpenRouterModelId
+import com.marcow.bible.feature.aichat.domain.AiMemoryStore
+import com.marcow.bible.feature.aichat.domain.AiMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList

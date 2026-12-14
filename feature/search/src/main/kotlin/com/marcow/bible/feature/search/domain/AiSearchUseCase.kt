@@ -167,9 +167,7 @@ interface AiSearchMemory {
 }
 
 @Singleton
-class FileAiSearchMemory @Inject constructor(
-    private val memoryStore: AiMemoryStore,
-) : AiSearchMemory {
+class FileAiSearchMemory @Inject constructor(private val memoryStore: AiMemoryStore) : AiSearchMemory {
     override suspend fun promptMemory(): String = memoryStore.promptMemory(maxCharacters = SEARCH_MEMORY_CHARACTERS)
 }
 

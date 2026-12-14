@@ -33,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,15 +40,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.components.AppButton
 import com.marcow.bible.core.designsystem.components.AppChoice
 import com.marcow.bible.core.designsystem.components.AppControlSurface
-import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppGlyphButton
+import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppSegmented
 import com.marcow.bible.core.designsystem.icons.AppGlyph
 import com.marcow.bible.core.designsystem.theme.appColors
@@ -57,7 +56,6 @@ import com.marcow.bible.core.model.AppLocale
 import com.marcow.bible.core.model.AppSettings
 import com.marcow.bible.core.model.NavBarStyle
 import com.marcow.bible.core.model.ThemeMode
-
 
 /** The AI-owned state the settings page displays, kept here so the screen remains a pure function. */
 data class AiSettingsState(
@@ -203,6 +201,10 @@ private fun SettingsLabel(text: String, modifier: Modifier = Modifier) {
         modifier = modifier,
         color = appColors.muted,
         fontSize = 10.sp,
+        // Compose otherwise inherits the much taller body line height from the theme; Flutter's
+        // 10 px label only takes its own font metrics. Keeping the two apart is what made every
+        // settings section drift further down the page.
+        lineHeight = 12.sp,
         fontWeight = FontWeight.W600,
     )
 }

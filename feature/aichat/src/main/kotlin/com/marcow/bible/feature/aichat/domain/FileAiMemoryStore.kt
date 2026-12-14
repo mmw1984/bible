@@ -2,16 +2,16 @@ package com.marcow.bible.feature.aichat.domain
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.File
-import java.time.Instant
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import java.io.File
+import java.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * The `memory.md` / `transcript.jsonl` store of `legacy/flutter/lib/ai_memory_store_io.dart`.
@@ -22,9 +22,7 @@ import kotlinx.serialization.json.JsonObject
  * half a line at a time.
  */
 @Singleton
-class FileAiMemoryStore @Inject constructor(
-    @ApplicationContext context: Context,
-) : AiMemoryStore {
+class FileAiMemoryStore @Inject constructor(@ApplicationContext context: Context) : AiMemoryStore {
     private val memoryFile = File(context.filesDir, MEMORY_FILE_NAME)
     private val transcriptFile = File(context.filesDir, TRANSCRIPT_FILE_NAME)
     private val writes = Mutex()

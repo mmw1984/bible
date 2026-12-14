@@ -1,8 +1,11 @@
 package com.marcow.bible.core.network.openrouter
 
+import android.content.Context
+import com.marcow.bible.core.network.BuildConfig
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -54,9 +57,13 @@ object OpenRouterModule {
     @Provides
     @Singleton
     fun provideOpenRouterSecureStore(
+        @ApplicationContext context: Context,
         store: EncryptedOpenRouterSecureStore,
         legacy: FlutterSecureStorageReader,
-    ): OpenRouterSecureStore = MigratingOpenRouterSecureStore(store, legacy)
+    ): OpenRouterSecureStore {
+        val migrating = MigratingOpenRouterSecureStore(store, legacy)
+        return if (BuildConfig.DEBUG) DebugSeedOpenRouterSecureStore(migrating, context) else migrating
+    }
 
     @Provides
     @Singleton

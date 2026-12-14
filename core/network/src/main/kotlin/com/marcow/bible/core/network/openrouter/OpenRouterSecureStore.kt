@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.marcow.bible.core.network.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +48,41 @@ const val OPENROUTER_PKCE_METHOD_KEY = "openrouter_pkce_method"
 
 /** The key an authorization code is parked under so a killed app can still finish signing in. */
 const val OPENROUTER_PENDING_CODE = "openrouter_pending_code"
+
+/**
+ * A debug-only seed file ahead of the encrypted store.
+ *
+ * OAuth cannot be driven hermetically on an emulator without a real account, while memory parity still
+ * has to be verified end to end. Debug builds may therefore read `files/openrouter_debug_api_key`
+ * before the encrypted store; release builds never instantiate this wrapper. Deleting the API key also
+ * removes the seed so sign-out still means sign-out.
+ */
+class DebugSeedOpenRouterSecureStore(private val delegate: OpenRouterSecureStore, context: Context) :
+    OpenRouterSecureStore {
+    private val seedFile = File(context.filesDir, DEBUG_API_KEY_FILE)
+
+    override suspend fun read(key: String): String? {
+        if (BuildConfig.DEBUG && key == OPENROUTER_API_KEY) {
+            seedFile.takeIf { it.exists() }
+                ?.readText()
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { return it }
+        }
+        return delegate.read(key)
+    }
+
+    override suspend fun write(key: String, value: String) = delegate.write(key, value)
+
+    override suspend fun delete(key: String) {
+        if (key == OPENROUTER_API_KEY) seedFile.delete()
+        delegate.delete(key)
+    }
+
+    private companion object {
+        const val DEBUG_API_KEY_FILE = "openrouter_debug_api_key"
+    }
+}
 
 /**
  * The store on `EncryptedSharedPreferences`, which is what `flutter_secure_storage` used on Android

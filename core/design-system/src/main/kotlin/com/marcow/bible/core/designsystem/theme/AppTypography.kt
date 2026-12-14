@@ -36,6 +36,12 @@ object AppFonts {
 
     /** `Exposure`: display type, the variable font used for chapter headings. */
     val Exposure = FontFamily(Font(R.font.exposure_variable, FontWeight.Normal))
+
+    /** Display type at Flutter's `FontWeight.w500`, carried by the variable axis itself. */
+    val ExposureMedium by lazy { exposureAt(500) }
+
+    /** Serif display type at Flutter's `FontWeight.w500`, carried by the variable axis itself. */
+    val NotoSerifTcMedium by lazy { notoSerifTcAt(500) }
 }
 
 /** The `wght` values the variable families are rendered at in the Flutter build. */
@@ -104,9 +110,24 @@ fun scriptureStyle(
  * the bundled font is the one variable file, and Compose resolves it at 400 whatever the style asks
  * for.
  */
-private fun notoSerifTcAt(weight: Int): FontFamily = FontFamily(
+fun notoSerifTcAt(weight: Int): FontFamily = FontFamily(
     Font(
         resId = R.font.noto_serif_tc_variable,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
+    ),
+)
+
+/**
+ * [AppFonts.Exposure] rendered at the font's own `wght` [weight].
+ *
+ * As with the serif face, asking Compose for a medium weight against the single variable-font entry
+ * synthesises bold instead of moving the axis, which widens the glyphs and clips long English book
+ * names that Flutter fits.
+ */
+fun exposureAt(weight: Int): FontFamily = FontFamily(
+    Font(
+        resId = R.font.exposure_variable,
         weight = FontWeight.Normal,
         variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
     ),

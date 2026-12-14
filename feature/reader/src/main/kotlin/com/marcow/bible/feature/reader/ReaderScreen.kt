@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -312,7 +311,8 @@ private fun BookTitleText(title: String, family: FontFamily, titleSize: TextUnit
         fontFamily = family,
         fontSize = titleSize,
         lineHeight = titleSize * ReaderChrome.titleLineHeight,
-        fontWeight = FontWeight.Medium,
+        // The family already carries wght=500; asking for Medium here would synthesise width on top.
+        fontWeight = FontWeight.Normal,
         maxLines = TitleMaxLines,
         modifier = modifier,
     )
@@ -354,9 +354,9 @@ fun readingModeLabels(): List<Pair<ReadingMode, Int>> = listOf(
 @Composable
 private fun titleFamily(state: ReaderUiState): FontFamily =
     if (state.mode == ReadingMode.CHINESE && !state.usesEnglishUi) {
-        AppFonts.NotoSerifTC
+        AppFonts.NotoSerifTcMedium
     } else {
-        AppFonts.Exposure
+        AppFonts.ExposureMedium
     }
 
 /** `_VerseSkeleton` or the failure message: what a chapter that is not here yet is drawn as. */
