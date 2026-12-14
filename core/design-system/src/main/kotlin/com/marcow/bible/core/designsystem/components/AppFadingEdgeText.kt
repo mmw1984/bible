@@ -56,7 +56,10 @@ fun AppFadingEdgeText(
         },
     ) {
         Text(
-            text = text,
+            // Flutter's breaker may split an overlong word when that is the only way to fit it.
+            // Android normally keeps the whole word on one line, turning the same narrow title into a
+            // hard clip; zero-width spaces expose the same opportunities without changing visible text.
+            text = remember(text) { breakableText(text) },
             color = color,
             fontFamily = fontFamily,
             fontSize = fontSize,
@@ -71,3 +74,10 @@ fun AppFadingEdgeText(
 }
 
 private val FadeWidth = 24.dp
+
+private fun breakableText(text: String): String = buildString(text.length * 2) {
+    for (character in text) {
+        append(character)
+        if (!character.isWhitespace()) append('\u200B')
+    }
+}
