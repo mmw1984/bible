@@ -15,6 +15,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +71,7 @@ fun AppFadingEdgeText(
             maxLines = maxLines,
             overflow = TextOverflow.Clip,
             onTextLayout = { overflowsWidth = it.didOverflowWidth },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { this.text = AnnotatedString(text) },
         )
     }
 }
@@ -78,6 +81,6 @@ private val FadeWidth = 24.dp
 private fun breakableText(text: String): String = buildString(text.length * 2) {
     for (character in text) {
         append(character)
-        if (!character.isWhitespace()) append('\u200B')
+        if (character in 'A'..'Z' || character in 'a'..'z' || character in '0'..'9') append('\u200B')
     }
 }

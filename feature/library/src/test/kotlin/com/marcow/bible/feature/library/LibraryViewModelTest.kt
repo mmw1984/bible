@@ -136,6 +136,8 @@ class LibraryViewModelTest {
 
         override suspend fun allProgress(): List<ReadingProgressEntity> = emptyList()
 
+        override suspend fun latestProgress(): ReadingProgressEntity? = rows.values.maxByOrNull { it.updatedAt }
+
         override suspend fun upsert(progress: ReadingProgressEntity) {
             rows[progress.bookId] = progress
         }

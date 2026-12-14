@@ -7,9 +7,8 @@ package com.marcow.bible.feature.aichat.domain
  * The port is the same shape the search feature already took for its own memory block
  * (`AiSearchMemory` in `feature/search/domain/AiSearchUseCase.kt`), and it exists for the same reason:
  * `NATIVE_PLAN.md` §4.6 replaces the files with Room tables, and a screen that reads
- * [AiMemoryStore] does not move when that happens. [BlankAiMemoryStore] is what ships until then, and
- * it returns an empty transcript and an empty memory block — the same state the Flutter build was in
- * on a fresh install that had not yet had a conversation.
+ * [AiMemoryStore] does not move when that happens. Production binds `FileAiMemoryStore`; tests use
+ * small local implementations of this port rather than a shipping no-op.
  */
 interface AiMemoryStore {
     /**
@@ -48,28 +47,4 @@ interface AiMemoryStore {
         /** `limit: 24`, how many turns a restore brings back. */
         const val DEFAULT_TRANSCRIPT_LIMIT = 24
     }
-}
-
-/**
- * The store as a fresh install has it: no memory, no history.
- *
- * Deliberately not a file-backed implementation. The Dart store wrote two files under
- * `getApplicationDocumentsDirectory()` with a serialised write queue, and reproducing that in
- * `feature/aichat` would put a second copy of persistence in the wrong module: §4.6 wants these two
- * files to become Room tables, and a file store would have to be deleted rather than migrated. The
- * port is what the chat and search are written against, so the swap is one Hilt binding.
- *
- * Public rather than internal because tests and module signatures name it; production binds
- * `FileAiMemoryStore`, while this empty implementation remains useful as a test double.
- */
-class BlankAiMemoryStore @javax.inject.Inject constructor() : AiMemoryStore {
-    override suspend fun promptMemory(maxCharacters: Int): String = ""
-
-    override suspend fun transcript(limit: Int): List<AiMessage> = emptyList()
-
-    override suspend fun recordMessage(message: AiMessage) = Unit
-
-    override suspend fun replaceTranscript(messages: List<AiMessage>) = Unit
-
-    override suspend fun clear() = Unit
 }

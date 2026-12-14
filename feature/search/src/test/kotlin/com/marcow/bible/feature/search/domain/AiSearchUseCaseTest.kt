@@ -1,6 +1,7 @@
 package com.marcow.bible.feature.search.domain
 
-import com.marcow.bible.feature.aichat.domain.BlankAiMemoryStore
+import com.marcow.bible.feature.aichat.domain.AiMemoryStore
+import com.marcow.bible.feature.aichat.domain.AiMessage
 
 import com.marcow.bible.core.database.BibleDao
 import com.marcow.bible.core.database.BibleRepository
@@ -189,7 +190,7 @@ class AiSearchUseCaseTest {
             searchOverview = SearchOverviewUseCase(client, modelId),
             searchReferences = SearchReferencesUseCase(client, modelId, repository),
             resolveReferences = ResolveReferencesUseCase(repository),
-            memoryStore = BlankAiMemoryStore(),
+            memoryStore = EmptyAiMemoryStore(),
         )
     }
 }
@@ -300,7 +301,16 @@ private class AiSearchFakeReadingProgressDao : ReadingProgressDao {
 
     override suspend fun allProgress(): List<ReadingProgressEntity> = emptyList()
 
+    override suspend fun latestProgress(): ReadingProgressEntity? = null
     override suspend fun upsert(progress: ReadingProgressEntity) = Unit
 
     override suspend fun delete(book: String) = Unit
+}
+
+private class EmptyAiMemoryStore : AiMemoryStore {
+    override suspend fun promptMemory(maxCharacters: Int): String = ""
+    override suspend fun transcript(limit: Int): List<AiMessage> = emptyList()
+    override suspend fun recordMessage(message: AiMessage) = Unit
+    override suspend fun replaceTranscript(messages: List<AiMessage>) = Unit
+    override suspend fun clear() = Unit
 }

@@ -221,6 +221,7 @@ private class ResolveFakeReadingProgressDao : ReadingProgressDao {
 
     override suspend fun allProgress(): List<ReadingProgressEntity> = emptyList()
 
+    override suspend fun latestProgress(): ReadingProgressEntity? = null
     override suspend fun upsert(progress: ReadingProgressEntity) = Unit
 
     override suspend fun delete(book: String) = Unit

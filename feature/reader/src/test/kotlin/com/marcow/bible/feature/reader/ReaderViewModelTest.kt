@@ -573,6 +573,8 @@ class ReaderViewModelTest {
         override suspend fun allProgress(): List<ReadingProgressEntity> =
             rows.values.sortedByDescending { it.updatedAt }
 
+        override suspend fun latestProgress(): ReadingProgressEntity? = rows.values.maxByOrNull { it.updatedAt }
+
         override suspend fun upsert(progress: ReadingProgressEntity) {
             check(!refuse) { "the database refused the write" }
             rows[progress.bookId] = progress

@@ -270,6 +270,8 @@ private class FakeReadingProgressDao : ReadingProgressDao {
 
     override suspend fun allProgress(): List<ReadingProgressEntity> = rows.toList()
 
+    override suspend fun latestProgress(): ReadingProgressEntity? = rows.maxByOrNull { it.updatedAt }
+
     override suspend fun upsert(progress: ReadingProgressEntity) {
         rows.removeAll { it.bookId == progress.bookId }
         rows += progress

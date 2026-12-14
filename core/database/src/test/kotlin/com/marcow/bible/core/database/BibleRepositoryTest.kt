@@ -166,6 +166,8 @@ class BibleRepositoryTest {
         override suspend fun allProgress(): List<ReadingProgressEntity> =
             rows.values.sortedByDescending { it.updatedAt }
 
+        override suspend fun latestProgress(): ReadingProgressEntity? = rows.values.maxByOrNull { it.updatedAt }
+
         override suspend fun upsert(progress: ReadingProgressEntity) {
             rows[progress.bookId] = progress
         }

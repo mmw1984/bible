@@ -25,8 +25,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.marcow.bible.core.designsystem.theme.AppColors
-import com.marcow.bible.core.designsystem.theme.appBlurEnabled
 import com.marcow.bible.core.designsystem.theme.LocalAppHazeState
+import com.marcow.bible.core.designsystem.theme.appBlurEnabled
 import com.marcow.bible.core.designsystem.theme.appColors
 import com.marcow.bible.core.designsystem.theme.appRadii
 import com.marcow.bible.core.designsystem.theme.tapAnimationSpec
