@@ -519,7 +519,7 @@ internal fun FailureButton(label: String, onClick: () -> Unit, emphasized: Boole
  * reached the bundled serif in Flutter; "Devotions" is Latin and stayed in `Exposure`.
  */
 private fun devotionTitleFamily(usesEnglishUi: Boolean): FontFamily =
-    if (usesEnglishUi) AppFonts.ExposureMedium else AppFonts.NotoSerifTcMedium
+    if (usesEnglishUi) AppFonts.Exposure else AppFonts.NotoSerifTcMedium
 
 /**
  * The seven sentences the page says for itself, in the order it says them.

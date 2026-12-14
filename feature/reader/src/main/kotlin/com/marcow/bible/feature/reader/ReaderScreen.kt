@@ -356,7 +356,7 @@ private fun titleFamily(state: ReaderUiState): FontFamily =
     if (state.mode == ReadingMode.CHINESE && !state.usesEnglishUi) {
         AppFonts.NotoSerifTcMedium
     } else {
-        AppFonts.ExposureMedium
+        AppFonts.Exposure
     }
 
 /** `_VerseSkeleton` or the failure message: what a chapter that is not here yet is drawn as. */
