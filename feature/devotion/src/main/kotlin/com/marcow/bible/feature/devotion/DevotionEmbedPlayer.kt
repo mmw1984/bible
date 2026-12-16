@@ -60,7 +60,7 @@ import android.graphics.Color as AndroidColor
  * progress, seeking, loading and failure are owned by Compose through the official widget `postMessage`
  * API, while the widget supplies artwork and the audio decoder.
  */
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @Composable
 internal fun DevotionEmbedPlayer(url: String, onOpenUrl: (String) -> Unit, modifier: Modifier = Modifier) {
     var failed by remember(url) { mutableStateOf(false) }
@@ -70,9 +70,8 @@ internal fun DevotionEmbedPlayer(url: String, onOpenUrl: (String) -> Unit, modif
     val uriHandler = LocalUriHandler.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val bridge = remember(url) {
-        object {
-            @JavascriptInterface
-            fun onState(ready: Boolean, playing: Boolean, position: Double, duration: Double) {
+        SoundCloudBridge(
+            stateCallback = { ready, playing, position, duration ->
                 mainHandler.post {
                     playback = EmbedPlayback(
                         ready = ready,
@@ -81,13 +80,11 @@ internal fun DevotionEmbedPlayer(url: String, onOpenUrl: (String) -> Unit, modif
                         duration = duration,
                     )
                 }
-            }
-
-            @JavascriptInterface
-            fun onReady() {
+            },
+            readyCallback = {
                 mainHandler.post { loading = false }
-            }
-        }
+            },
+        )
     }
 
     if (failed) {
@@ -207,6 +204,21 @@ internal fun DevotionEmbedPlayer(url: String, onOpenUrl: (String) -> Unit, modif
                 )
             }
         }
+    }
+}
+
+private class SoundCloudBridge(
+    private val stateCallback: (Boolean, Boolean, Double, Double) -> Unit,
+    private val readyCallback: () -> Unit,
+) {
+    @JavascriptInterface
+    fun onState(ready: Boolean, playing: Boolean, position: Double, duration: Double) {
+        stateCallback(ready, playing, position, duration)
+    }
+
+    @JavascriptInterface
+    fun onReady() {
+        readyCallback()
     }
 }
 
