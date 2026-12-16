@@ -47,6 +47,9 @@ internal enum class DevotionGlyph {
     /** `Icons.play_arrow`, Material's filled triangle rather than Lucide's — the video's play mark. */
     PLAY,
 
+    /** `Icons.pause` — the matching filled bars used once the frame is playing. */
+    PAUSE,
+
     /**
      * `Icons.fast_rewind` and `Icons.fast_forward`, on the seek flash.
      *
@@ -116,6 +119,11 @@ private fun DevotionGlyph.imageVector(): ImageVector = ImageVector.Builder(
         // the one shape here that paints rather than strokes.
         DevotionGlyph.PLAY -> materialFilled(
             "M8 5v14l11-7z",
+        )
+
+        // `Icons.pause`: two filled bars on the same 24 grid as play.
+        DevotionGlyph.PAUSE -> materialFilled(
+            "M6 19h4V5H6v14zm8-14v14h4V5h-4z",
         )
 
         // `Icons.fast_rewind`: two filled left-pointing triangles, meeting at x≈11.

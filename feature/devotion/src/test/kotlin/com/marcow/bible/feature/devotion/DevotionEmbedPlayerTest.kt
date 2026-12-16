@@ -132,4 +132,38 @@ class DevotionEmbedPlayerTest {
         assertFalse(html.contains("evil"))
         assertEquals(1, Regex("videoId: '").findAll(html).count())
     }
+
+    @Test
+    fun `the frame hides youtube's webpage controls because compose draws the player chrome`() {
+        val html = youtubePlayerHtml("dQw4w9WgXcQ")
+
+        assertTrue(html.contains("controls: 0"))
+        assertTrue(html.contains("disablekb: 1"))
+    }
+
+    @Test
+    fun `a playback snapshot keeps position duration and negative iframe states`() {
+        val playback = "[61.5,380,2]".toPlayerSnapshot()
+
+        assertEquals(61.5, playback.position)
+        assertEquals(380.0, playback.duration)
+        assertEquals(2, playback.state)
+        assertEquals(-1, "[0,0,-1]".toPlayerSnapshot().state)
+    }
+
+    @Test
+    fun `playback clocks are formatted like native player times`() {
+        assertEquals("0:00", formatPlaybackClock(0.0))
+        assertEquals("1:00", formatPlaybackClock(60.0))
+        assertEquals("6:20", formatPlaybackClock(380.0))
+        assertEquals("1:02:03", formatPlaybackClock(3723.0))
+    }
+
+    @Test
+    fun `seek fractions are clamped to the bar`() {
+        assertEquals(0f, seekFractionFor(-5f, 100))
+        assertEquals(0.5f, seekFractionFor(50f, 100))
+        assertEquals(1f, seekFractionFor(120f, 100))
+        assertEquals(0f, seekFractionFor(50f, 0))
+    }
 }

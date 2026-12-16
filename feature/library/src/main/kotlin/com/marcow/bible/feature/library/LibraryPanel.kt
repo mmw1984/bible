@@ -2,6 +2,11 @@ package com.marcow.bible.feature.library
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideIn
@@ -46,6 +51,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.components.AppChoice
+import com.marcow.bible.core.designsystem.components.AppEmptyState
 import com.marcow.bible.core.designsystem.components.AppGlyphButton
 import com.marcow.bible.core.designsystem.components.AppSegmented
 import com.marcow.bible.core.designsystem.components.AppTap
@@ -220,6 +226,21 @@ private fun BookList(
     onBookSelected: (BibleBook) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (state.loading) {
+        LibrarySkeleton(modifier = modifier)
+        return
+    }
+    if (books.isEmpty()) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            AppEmptyState(
+                glyph = AppGlyph.BOOK,
+                title = stringResource(R.string.select_book),
+                body = stringResource(R.string.scripture_load_failed),
+            )
+        }
+        return
+    }
+
     val listState = rememberLazyListState()
     // A gate that starts closed is what a preview and a golden want: nothing is playing a stagger
     // there, and `Animatable` anchors to the first frame it is given, so an open gate would draw
@@ -243,6 +264,64 @@ private fun BookList(
                     if (index < books.lastIndex) BookRule()
                 }
             }
+        }
+    }
+}
+
+/** Quiet row placeholders shown instead of a blank panel while the canon is read. */
+@Composable
+private fun LibrarySkeleton(modifier: Modifier = Modifier) {
+    val colors = appColors
+    val pulse = rememberInfiniteTransition(label = "librarySkeleton")
+    val value by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "librarySkeletonPulse",
+    )
+    val alpha = 0.42f + value * 0.28f
+    val shape = RoundedCornerShape(7.dp)
+
+    Column(modifier = modifier.fillMaxSize().padding(top = 7.dp)) {
+        repeat(12) { index ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(PanelChrome.rowOrdinalWidth - 8.dp)
+                        .height(11.dp)
+                        .clip(shape)
+                        .background(colors.surfaceRaised.copy(alpha = alpha)),
+                )
+                Spacer(Modifier.width(9.dp))
+                val endPadding = when (index % 3) {
+                    0 -> 64.dp
+                    1 -> 32.dp
+                    else -> 92.dp
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = endPadding)
+                        .height(14.dp)
+                        .clip(shape)
+                        .background(colors.surfaceRaised.copy(alpha = alpha)),
+                )
+                Spacer(Modifier.width(18.dp))
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .height(11.dp)
+                        .clip(shape)
+                        .background(colors.surfaceRaised.copy(alpha = alpha)),
+                )
+            }
+            if (index < 11) BookRule()
         }
     }
 }

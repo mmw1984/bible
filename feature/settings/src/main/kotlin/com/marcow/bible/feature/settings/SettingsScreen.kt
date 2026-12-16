@@ -105,53 +105,53 @@ fun SettingsScreen(
                     .widthIn(max = 680.dp)
                     .fillMaxWidth(),
             ) {
-                SettingsLabel(stringResource(R.string.appearance))
-                Spacer(Modifier.height(8.dp))
-                AppSegmented(
-                    choices = appearanceChoices(),
-                    // Flutter resolved an absent `app_theme_mode` to a concrete brightness before it
-                    // ever drew this control, so it always had one of the two lit. `SYSTEM` is the
-                    // native stand-in for that state — it is what `LegacyPrefsImporter` stores when a
-                    // Flutter user had neither `app_theme_mode` nor `appearance_dark` — so what is
-                    // shown as selected is the brightness it resolves to, same as Flutter showed.
-                    selected = resolvedThemeMode(settings.themeMode),
-                    onChanged = onThemeModeChange,
-                )
-                Spacer(Modifier.height(22.dp))
-                SettingsLabel(stringResource(R.string.navbar_style))
-                Spacer(Modifier.height(8.dp))
-                AppSegmented(
-                    choices = navbarStyleChoices(),
-                    selected = settings.navbarStyle,
-                    onChanged = onNavbarStyleChange,
-                )
-                Spacer(Modifier.height(22.dp))
-                SettingsLabel(stringResource(R.string.app_language))
-                Spacer(Modifier.height(8.dp))
-                AppSegmented(
-                    choices = localeChoices(),
-                    selected = settings.locale,
-                    onChanged = onLocaleChange,
-                )
-                Spacer(Modifier.height(22.dp))
-                SettingsLabel(stringResource(R.string.layout_section))
-                Spacer(Modifier.height(8.dp))
-                SettingsLabel(stringResource(R.string.navbar_visibility))
-                Spacer(Modifier.height(8.dp))
-                AppSegmented(
-                    choices = visibilityChoices(),
-                    selected = settings.showNavbar,
-                    onChanged = onShowNavbarChange,
-                )
-                Spacer(Modifier.height(16.dp))
-                SettingsLabel(stringResource(R.string.devotion_visibility))
-                Spacer(Modifier.height(8.dp))
-                AppSegmented(
-                    choices = visibilityChoices(),
-                    selected = settings.showDevotion,
-                    onChanged = onShowDevotionChange,
-                )
+                SettingsSection(title = stringResource(R.string.appearance)) {
+                    AppSegmented(
+                        choices = appearanceChoices(),
+                        // Flutter resolved an absent `app_theme_mode` to a concrete brightness before it
+                        // ever drew this control, so it always had one of the two lit. `SYSTEM` is the
+                        // native stand-in for that state — it is what `LegacyPrefsImporter` stores when a
+                        // Flutter user had neither `app_theme_mode` nor `appearance_dark` — so what is
+                        // shown as selected is the brightness it resolves to, same as Flutter showed.
+                        selected = resolvedThemeMode(settings.themeMode),
+                        onChanged = onThemeModeChange,
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    SettingsLabel(stringResource(R.string.navbar_style))
+                    Spacer(Modifier.height(8.dp))
+                    AppSegmented(
+                        choices = navbarStyleChoices(),
+                        selected = settings.navbarStyle,
+                        onChanged = onNavbarStyleChange,
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    SettingsLabel(stringResource(R.string.app_language))
+                    Spacer(Modifier.height(8.dp))
+                    AppSegmented(
+                        choices = localeChoices(),
+                        selected = settings.locale,
+                        onChanged = onLocaleChange,
+                    )
+                }
                 Spacer(Modifier.height(24.dp))
+                SettingsSection(title = stringResource(R.string.layout_section)) {
+                    SettingsLabel(stringResource(R.string.navbar_visibility))
+                    Spacer(Modifier.height(8.dp))
+                    AppSegmented(
+                        choices = visibilityChoices(),
+                        selected = settings.showNavbar,
+                        onChanged = onShowNavbarChange,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    SettingsLabel(stringResource(R.string.devotion_visibility))
+                    Spacer(Modifier.height(8.dp))
+                    AppSegmented(
+                        choices = visibilityChoices(),
+                        selected = settings.showDevotion,
+                        onChanged = onShowDevotionChange,
+                    )
+                }
+                Spacer(Modifier.height(22.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -202,6 +202,24 @@ private fun SettingsLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** One softly grouped settings section, giving related controls a clear visual boundary. */
+@Composable
+private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    val colors = appColors
+    val shape = RoundedCornerShape(20.dp)
+    SettingsLabel(title, modifier = Modifier.padding(start = 2.dp))
+    Spacer(Modifier.height(8.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surface.copy(alpha = 0.72f), shape)
+            .border(1.dp, colors.line.copy(alpha = 0.82f), shape)
+            .padding(14.dp),
+    ) {
+        content()
+    }
+}
+
 /** The `SafeArea` + bordered row Flutter wrapped the page in, with its back button. */
 @Composable
 private fun SettingsTopBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -241,85 +259,85 @@ private fun OpenRouterSettings(
     val colors = appColors
     var model by remember(state.modelId) { mutableStateOf(state.modelId) }
 
-    SettingsLabel(stringResource(R.string.open_router_connection))
-    Spacer(Modifier.height(8.dp))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(42.dp)
-            .background(colors.surface, RoundedCornerShape(14.dp))
-            .border(1.dp, colors.line, RoundedCornerShape(14.dp))
-            .padding(horizontal = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppGlyphView(
-            glyph = if (state.signedIn) AppGlyph.CHECK else AppGlyph.LOGIN,
-            color = colors.ink,
-            size = 17.dp,
-        )
-        Spacer(Modifier.width(9.dp))
-        Text(
-            text = stringResource(if (state.signedIn) R.string.connected_securely else R.string.not_signed_in),
-            color = colors.ink,
-            fontSize = 12.sp,
-            modifier = Modifier.weight(1f),
-        )
-        SmallAction(
-            label = stringResource(if (state.signedIn) R.string.logout else R.string.login),
-            onClick = if (state.signedIn) onSignOut else onSignIn,
-        )
-    }
-    if (!state.signedIn && state.authError != null) {
-        Spacer(Modifier.height(9.dp))
-        ErrorPanel(state.authError)
-    }
-    Spacer(Modifier.height(22.dp))
-    SettingsLabel(stringResource(R.string.model_id))
-    Spacer(Modifier.height(8.dp))
-    AppControlSurface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        color = colors.surfaceRaised.copy(alpha = 0.72f),
-        horizontalPadding = 13.dp,
-        verticalPadding = 5.dp,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicTextField(
-                value = model,
-                onValueChange = { model = it },
-                singleLine = true,
-                textStyle = TextStyle(color = colors.ink, fontSize = 14.sp, lineHeight = 20.sp),
+    SettingsSection(title = stringResource(R.string.open_router_connection)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .background(colors.surface, RoundedCornerShape(14.dp))
+                .border(1.dp, colors.line, RoundedCornerShape(14.dp))
+                .padding(horizontal = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppGlyphView(
+                glyph = if (state.signedIn) AppGlyph.CHECK else AppGlyph.LOGIN,
+                color = colors.ink,
+                size = 17.dp,
+            )
+            Spacer(Modifier.width(9.dp))
+            Text(
+                text = stringResource(if (state.signedIn) R.string.connected_securely else R.string.not_signed_in),
+                color = colors.ink,
+                fontSize = 12.sp,
                 modifier = Modifier.weight(1f),
-            ) { innerTextField ->
-                Box {
-                    if (model.isEmpty()) {
-                        Text(
-                            text = "openrouter/free",
-                            color = colors.muted,
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    innerTextField()
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            AppGlyphButton(
-                glyph = AppGlyph.SAVE,
-                label = stringResource(R.string.save_model),
-                onClick = { onSaveModel(model) },
-                size = 40.dp,
-                glyphSize = 19.dp,
+            )
+            SmallAction(
+                label = stringResource(if (state.signedIn) R.string.logout else R.string.login),
+                onClick = if (state.signedIn) onSignOut else onSignIn,
             )
         }
+        if (!state.signedIn && state.authError != null) {
+            Spacer(Modifier.height(9.dp))
+            ErrorPanel(state.authError)
+        }
+        Spacer(Modifier.height(22.dp))
+        SettingsLabel(stringResource(R.string.model_id))
+        Spacer(Modifier.height(8.dp))
+        AppControlSurface(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            color = colors.surfaceRaised.copy(alpha = 0.72f),
+            horizontalPadding = 13.dp,
+            verticalPadding = 5.dp,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = model,
+                    onValueChange = { model = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = colors.ink, fontSize = 14.sp, lineHeight = 20.sp),
+                    modifier = Modifier.weight(1f),
+                ) { innerTextField ->
+                    Box {
+                        if (model.isEmpty()) {
+                            Text(
+                                text = "openrouter/free",
+                                color = colors.muted,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                AppGlyphButton(
+                    glyph = AppGlyph.SAVE,
+                    label = stringResource(R.string.save_model),
+                    onClick = { onSaveModel(model) },
+                    size = 40.dp,
+                    glyphSize = 19.dp,
+                )
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = stringResource(R.string.model_helper),
+            color = colors.faint,
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+        )
     }
-    Spacer(Modifier.height(7.dp))
-    Text(
-        text = stringResource(R.string.model_helper),
-        color = colors.faint,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-    )
 }
 
 @Composable

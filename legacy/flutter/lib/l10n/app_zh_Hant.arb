@@ -116,6 +116,8 @@
   "devotionWebLoadFailed": "網頁無法載入",
   "devotionOpenEmbed": "開啟嵌入音訊",
   "devotionWatchVideo": "播放影片",
+  "devotionPauseVideo": "暫停影片",
+  "devotionSeekVideo": "調整影片進度",
   "devotionCopyArticle": "複製全文",
   "devotionCopied": "已複製",
   "layoutSection": "版面",

@@ -2,6 +2,7 @@ package com.marcow.bible.feature.devotion
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.view.ViewGroup
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -9,15 +10,19 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,12 +40,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import coil3.compose.SubcomposeAsyncImage
+import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.theme.appColors
 import com.marcow.bible.core.designsystem.theme.appRadii
 import kotlinx.coroutines.delay
@@ -69,17 +85,17 @@ import android.graphics.Color as AndroidColor
  * tap reads it again, at the moment of that tap, which is what makes three taps read 10 → 20 → 30
  * instead of each measuring from the position before the first.
  *
- * **Double tap only.** [detectTapGestures] is given `onDoubleTap` and nothing else, which is the whole
- * point of `_DoubleTapZone`: a single tap has to lose the gesture arena and reach the player's own
- * play control underneath. A recognizer that also claimed single taps would swallow it and the video
- * would take two taps to start.
+ * **Touches.** [detectTapGestures] owns the surface: one tap reveals or hides the Compose chrome,
+ * transport and progress taps are routed from measured control geometry, and a double tap near either
+ * edge keeps Flutter's ten-second seek. YouTube's own control surface remains the rendering engine,
+ * not a second touch interface competing with those gestures.
  *
- * **Fullscreen.** The iframe escalates to fullscreen through the HTML5 fullscreen API, which a
- * `WebView` honours by leaving the app. Flutter's `canPop: !_isFullScreen` — the fix for a black
- * screen left behind by a popped route — has no equivalent, because there is no fullscreen listener
- * to observe and so nothing for `BackHandler` to consult. What is kept is the reason the workaround
- * existed: the player is destroyed when its block leaves the composition, so a reader switching days
- * cannot leave a detached `WebView` holding its audio. That is `dispose()` in the Dart state.
+ * **Fullscreen.** Flutter's `canPop: !_isFullScreen` was a workaround for the webpage control's
+ * fullscreen route. The Compose chrome does not expose fullscreen yet, so there is no route here that
+ * can strand the reader on a detached black player; the remaining limitation is intentional rather
+ * than hidden. What is kept is the reason the workaround existed: the player is destroyed when its
+ * block leaves the composition, so a reader switching days cannot leave a detached `WebView` holding
+ * its audio. That is `dispose()` in the Dart state.
  *
  * **The card is a fallback, not the rendering.** [DevotionVideoCard] stands in only when the frame
  * has failed, which is the same branch Flutter drew on the web and on any device whose `WebView`
@@ -98,7 +114,28 @@ internal fun DevotionVideoPlayer(
     var frame by remember(videoId) { mutableStateOf<WebView?>(null) }
     var failed by remember(videoId) { mutableStateOf(false) }
     var shownDelta by remember(videoId) { mutableDoubleStateOf(0.0) }
+    var controlsVisible by remember(videoId) { mutableStateOf(true) }
+    var playbackStarted by remember(videoId) { mutableStateOf(false) }
+    var gestureBounds by remember(videoId) { mutableStateOf<Rect?>(null) }
+    var seekBounds by remember(videoId) { mutableStateOf<Rect?>(null) }
     val ready = rememberFrameReady(webView = frame, isStillMounted = { mounted -> mounted === frame })
+    val playback = rememberPlaybackStatus(
+        webView = frame,
+        ready = ready,
+        isStillMounted = { mounted -> mounted === frame },
+    )
+
+    // Native controls behave like a video player's rather than a webpage's: they are always there
+    // while paused, and fade out only after playback has been running for a short while.
+    LaunchedEffect(playback.state) {
+        if (playback.state == PlayerStatePlaying) playbackStarted = true
+        if (playback.state != PlayerStatePlaying) controlsVisible = true
+    }
+    LaunchedEffect(playback.state, controlsVisible) {
+        if (playback.state != PlayerStatePlaying || !controlsVisible) return@LaunchedEffect
+        delay(ControlsHideMillis)
+        controlsVisible = false
+    }
 
     // `Timer(const Duration(milliseconds: 900))` in `_seekBy`, restarted by every tap: the flash holds
     // 900 ms after the *last* one, which is what makes a stack read 10 → 20 → 30 instead of resetting
@@ -160,6 +197,9 @@ internal fun DevotionVideoPlayer(
                                 // frame sits on the card's own fill, so a white flash must not show
                                 // between them.
                                 setBackgroundColor(AndroidColor.TRANSPARENT)
+                                if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                                    WebView.setWebContentsDebuggingEnabled(true)
+                                }
                                 // No `onPageFinished`: the document being up is not the player being
                                 // up — the API script still has to arrive and run before
                                 // `onYouTubeIframeAPIReady` exists — so readiness is polled by
@@ -225,6 +265,17 @@ internal fun DevotionVideoPlayer(
                             .aspectRatio(DevotionChrome.VIDEO_ASPECT_RATIO),
                     )
                 }
+                // Until the reader starts playback, keep YouTube's own red webpage play chrome covered
+                // by the post's thumbnail. The visible control is therefore the Compose transport below;
+                // once playback has started, pausing reveals the actual frame instead of the poster.
+                if (!playbackStarted) {
+                    SubcomposeAsyncImage(
+                        model = thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
                 // The spinner Flutter drew over the frame until its player was ready.
                 if (!ready) {
                     Box(
@@ -243,8 +294,30 @@ internal fun DevotionVideoPlayer(
                     isStillMounted = { mounted -> mounted === frame },
                     delta = delta,
                 ) { applied -> shownDelta += applied }
-                SeekZone(alignment = Alignment.CenterStart, onTap = { tap(SeekBackward) })
-                SeekZone(alignment = Alignment.CenterEnd, onTap = { tap(SeekForward) })
+                fun toggle() = togglePlayback(frame) { mounted -> mounted === frame }
+                fun seekFraction(fraction: Float) = seekPlayerToFraction(
+                    webView = frame,
+                    isStillMounted = { mounted -> mounted === frame },
+                    fraction = fraction,
+                )
+                PlayerGestureLayer(
+                    controlsVisible = controlsVisible,
+                    gestureBounds = gestureBounds,
+                    seekBounds = seekBounds,
+                    onGestureBounds = { gestureBounds = it },
+                    onTap = { controlsVisible = !controlsVisible },
+                    onTogglePlayback = { toggle() },
+                    onSeekFraction = { fraction -> seekFraction(fraction) },
+                    onSeek = { delta -> tap(delta) },
+                )
+                if (ready && controlsVisible) {
+                    PlayerNativeControls(
+                        playback = playback,
+                        onTogglePlayback = { toggle() },
+                        onSeekFraction = { fraction -> seekFraction(fraction) },
+                        onSeekBounds = { seekBounds = it },
+                    )
+                }
                 if (shownDelta != 0.0) {
                     SeekFlash(rewind = shownDelta < 0, seconds = abs(shownDelta).toInt())
                 }
@@ -255,26 +328,231 @@ internal fun DevotionVideoPlayer(
 }
 
 /**
- * One of the two transparent catchers from `_DoubleTapZone`.
- *
- * The vertical padding is Flutter's own `top: 64, bottom: 56` — room above for the player's title bar
- * and below for its control bar — and the width is its `160`. The asymmetry is kept because it is
- * where the Dart build put it, and a symmetric inset would put the flash against the player's own
- * controls.
+ * The player's one gesture surface: a single tap reveals or hides the Compose controls, while a
+ * double tap near either edge keeps Flutter's ten-second seek gesture. Keeping both recognizers on
+ * one layer is what stops the single-tap recognizer and the two old transparent zones competing for
+ * the same press.
  */
+@Suppress("LongParameterList")
 @Composable
-private fun BoxScope.SeekZone(alignment: Alignment, onTap: () -> Unit) {
+private fun BoxScope.PlayerGestureLayer(
+    controlsVisible: Boolean,
+    gestureBounds: Rect?,
+    seekBounds: Rect?,
+    onGestureBounds: (Rect) -> Unit,
+    onTap: () -> Unit,
+    onTogglePlayback: () -> Unit,
+    onSeekFraction: (Float) -> Unit,
+    onSeek: (Double) -> Unit,
+) {
     Box(
         modifier = Modifier
-            .align(alignment)
-            .width(SeekZoneWidth)
-            .fillMaxHeight()
-            .padding(top = SeekZoneTop, bottom = SeekZoneBottom)
-            // Keyed on [onTap], which reads the frame and the running total by the time it is invoked.
-            // Keyed on nothing, the recognizer would keep the lambda from the composition that created
-            // it and every seek after the first would be clamped against a stale clock.
-            .pointerInput(onTap) { detectTapGestures(onDoubleTap = { onTap() }) },
+            .matchParentSize()
+            .onGloballyPositioned { coordinates -> onGestureBounds(coordinates.boundsInWindow()) }
+            .pointerInput(controlsVisible, gestureBounds, seekBounds) {
+                detectTapGestures(
+                    onTap = { offset ->
+                        val centerRadius = CenterTransportSize.toPx() / 2
+                        val centerX = size.width / 2f
+                        val centerY = size.height / 2f
+                        val inCenterTransport =
+                            (offset.x - centerX) * (offset.x - centerX) +
+                                (offset.y - centerY) * (offset.y - centerY) <= centerRadius * centerRadius
+                        val bottomControlsTop = size.height - (ControlsVerticalPadding * 2 + BarTransportSize).toPx()
+                        val inBottomControls = offset.y >= bottomControlsTop
+                        val bottomTransportRight =
+                            (ControlsHorizontalPadding + BarTransportSize + ControlsGap).toPx()
+                        val localSeekBounds = if (gestureBounds != null && seekBounds != null) {
+                            Rect(
+                                left = seekBounds.left - gestureBounds.left,
+                                top = seekBounds.top - gestureBounds.top,
+                                right = seekBounds.right - gestureBounds.left,
+                                bottom = seekBounds.bottom - gestureBounds.top,
+                            )
+                        } else {
+                            null
+                        }
+                        val inSeekBar = localSeekBounds?.let { bounds ->
+                            offset.x >= bounds.left &&
+                                offset.x <= bounds.right &&
+                                offset.y >= bounds.top &&
+                                offset.y <= bounds.bottom
+                        } == true
+                        val inBottomTransport = inBottomControls && offset.x <= bottomTransportRight
+                        val seekFraction = localSeekBounds
+                            ?.takeIf { it.width > 0f }
+                            ?.let { ((offset.x - it.left) / it.width).coerceIn(0f, 1f) }
+
+                        when {
+                            controlsVisible && inCenterTransport -> onTogglePlayback()
+                            controlsVisible && inBottomTransport -> onTogglePlayback()
+                            controlsVisible && inSeekBar && seekFraction != null -> onSeekFraction(seekFraction)
+                            else -> onTap()
+                        }
+                    },
+                    onDoubleTap = { offset ->
+                        val bottomControlsTop = size.height - (ControlsVerticalPadding * 2 + BarTransportSize).toPx()
+                        if (controlsVisible && offset.y >= bottomControlsTop) return@detectTapGestures
+                        val third = size.width / SeekGestureDivisor
+                        when {
+                            offset.x < third -> onSeek(SeekBackward)
+                            offset.x > third * (SeekGestureDivisor - 1) -> onSeek(SeekForward)
+                        }
+                    },
+                )
+            },
     )
+}
+
+/** Compose's player chrome: one large transport control and a compact progress bar. */
+@Composable
+private fun BoxScope.PlayerNativeControls(
+    playback: PlayerSnapshot,
+    onTogglePlayback: () -> Unit,
+    onSeekFraction: (Float) -> Unit,
+    onSeekBounds: (Rect) -> Unit,
+) {
+    val playing = playback.state == PlayerStatePlaying
+    val playLabel = stringResource(if (playing) R.string.devotion_pause_video else R.string.devotion_watch_video)
+
+    Box(modifier = Modifier.matchParentSize()) {
+        PlayerTransportButton(
+            playing = playing,
+            label = playLabel,
+            onClick = onTogglePlayback,
+            large = true,
+            modifier = Modifier.align(Alignment.Center),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Color.Black.copy(alpha = ControlScrimAlpha))
+                .padding(
+                    start = ControlsHorizontalPadding,
+                    end = ControlsHorizontalPadding,
+                    top = ControlsVerticalPadding,
+                    bottom = ControlsVerticalPadding,
+                ),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PlayerTransportButton(
+                    playing = playing,
+                    label = playLabel,
+                    onClick = onTogglePlayback,
+                    large = false,
+                )
+                Spacer(Modifier.width(ControlsGap))
+                Text(
+                    text = "${formatPlaybackClock(playback.position)} / ${formatPlaybackClock(playback.duration)}",
+                    color = Color.White,
+                    fontSize = ControlsTimeSize,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(ControlsGap))
+                PlayerSeekBar(
+                    playback = playback,
+                    onSeekFraction = onSeekFraction,
+                    onBoundsChanged = onSeekBounds,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** One circular play/pause control, drawn large in the middle or small in the bottom bar. */
+@Composable
+private fun PlayerTransportButton(
+    playing: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    large: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(if (large) CenterTransportSize else BarTransportSize)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = if (large) CenterTransportAlpha else BarTransportAlpha))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        DevotionGlyphView(
+            glyph = if (playing) DevotionGlyph.PAUSE else DevotionGlyph.PLAY,
+            size = if (large) CenterTransportGlyph else BarTransportGlyph,
+            color = Color.White,
+        )
+    }
+}
+
+/** The draggable Compose progress bar that asks the iframe player to seek. */
+@Composable
+private fun PlayerSeekBar(
+    playback: PlayerSnapshot,
+    onSeekFraction: (Float) -> Unit,
+    onBoundsChanged: (Rect) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var widthPx by remember { mutableStateOf(1) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val progress = dragFraction ?: playback.progress
+    val seekLabel = stringResource(R.string.devotion_seek_video)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .height(SeekBarTouchHeight)
+            .onGloballyPositioned { coordinates -> onBoundsChanged(coordinates.boundsInWindow()) }
+            .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
+            .semantics { contentDescription = seekLabel }
+            .pointerInput(playback.duration) {
+                detectTapGestures { offset ->
+                    dragFraction = null
+                    onSeekFraction(seekFractionFor(offset.x, widthPx))
+                }
+            }
+            .pointerInput(playback.duration) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset -> dragFraction = seekFractionFor(offset.x, widthPx) },
+                    onDragEnd = {
+                        dragFraction?.let(onSeekFraction)
+                        dragFraction = null
+                    },
+                    onDragCancel = { dragFraction = null },
+                    onHorizontalDrag = { change, _ ->
+                        dragFraction = seekFractionFor(change.position.x, widthPx)
+                    },
+                )
+            },
+    ) {
+        val clampedProgress = progress.coerceIn(0f, 1f)
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxWidth()
+                .height(SeekBarTrackHeight)
+                .clip(RoundedCornerShape(SeekBarTrackHeight / 2))
+                .background(Color.White.copy(alpha = SeekBarTrackAlpha)),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .width(maxWidth * clampedProgress)
+                .height(SeekBarTrackHeight)
+                .clip(RoundedCornerShape(SeekBarTrackHeight / 2))
+                .background(Color.White),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = (maxWidth - SeekBarThumbSize) * clampedProgress)
+                .size(SeekBarThumbSize)
+                .clip(CircleShape)
+                .background(Color.White),
+        )
+    }
 }
 
 /** The feedback circle from `_SeekFlash`: a translucent disc, the transport glyph, and the seconds. */
@@ -338,6 +616,29 @@ private fun seekPlayer(
     }
 }
 
+/** Runs [script] only while [webView] is still the frame on screen. */
+private fun evaluatePlayerScript(webView: WebView?, isStillMounted: (WebView?) -> Boolean, script: String) {
+    val view = webView ?: return
+    if (!isStillMounted(view)) return
+    view.evaluateJavascript(script, null)
+}
+
+/** The Compose transport button's bridge into the iframe player. */
+private fun togglePlayback(webView: WebView?, isStillMounted: (WebView?) -> Boolean) {
+    evaluatePlayerScript(webView, isStillMounted, TogglePlaybackJs)
+}
+
+/** Seeks to [fraction] of the duration the player reports at callback time. */
+private fun seekPlayerToFraction(webView: WebView?, isStillMounted: (WebView?) -> Boolean, fraction: Float) {
+    val view = webView ?: return
+    view.evaluateJavascript(PlayerClockJs) { answer ->
+        if (!isStillMounted(view)) return@evaluateJavascript
+        val duration = answer.toPlayerClock()?.second ?: 0.0
+        val target = (duration * fraction.coerceIn(0f, 1f)).coerceIn(0.0, duration)
+        view.evaluateJavascript(SeekToJs(target), null)
+    }
+}
+
 /**
  * The two numbers a seek needs, out of the iframe's API, as the JSON array the bridge returns.
  *
@@ -348,6 +649,43 @@ private fun seekPlayer(
 private fun String?.toPlayerClock(): Pair<Double, Double>? {
     val numbers = Regex(NUMBER).findAll(this.orEmpty()).map { it.value.toDouble() }.toList()
     return if (numbers.size >= 2) numbers[0] to numbers[1] else null
+}
+
+/** The playback position, total length and iframe state read by the Compose controls. */
+internal data class PlayerSnapshot(
+    val position: Double = 0.0,
+    val duration: Double = 0.0,
+    val state: Int = PlayerStateUnstarted,
+) {
+    val progress: Float
+        get() = if (duration > 0.0) (position / duration).toFloat().coerceIn(0f, 1f) else 0f
+}
+
+/** Parses `[currentTime,duration,playerState]` as returned by [PlayerStatusJs]. */
+internal fun String?.toPlayerSnapshot(): PlayerSnapshot {
+    val numbers = Regex(NUMBER).findAll(this.orEmpty()).map { it.value.toDouble() }.toList()
+    if (numbers.size < 3) return PlayerSnapshot()
+    return PlayerSnapshot(
+        position = numbers[0],
+        duration = numbers[1],
+        state = numbers[2].toInt(),
+    )
+}
+
+/** The x position on the seek bar as a fraction of the video. */
+internal fun seekFractionFor(x: Float, widthPx: Int): Float = if (widthPx <= 0) 0f else (x / widthPx).coerceIn(0f, 1f)
+
+/** `m:ss` for ordinary videos, `h:mm:ss` once one is long enough to need it. */
+internal fun formatPlaybackClock(seconds: Double): String {
+    val total = seconds.coerceAtLeast(0.0).toInt()
+    val hours = total / SecondsPerHour
+    val minutes = (total % SecondsPerHour) / SecondsPerMinute
+    val remainder = total % SecondsPerMinute
+    return if (hours > 0) {
+        "$hours:${minutes.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}"
+    } else {
+        "$minutes:${remainder.toString().padStart(2, '0')}"
+    }
 }
 
 /**
@@ -409,8 +747,8 @@ internal fun youtubePlayerHtml(videoId: String): String = """
       window.player = new YT.Player('player', {
         host: 'https://www.youtube-nocookie.com',
         videoId: '$videoId',
-        playerVars: {playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, cc_load_policy: 1,
-                     iv_load_policy: 3, strict: 1}
+        playerVars: {playsinline: 1, controls: 0, disablekb: 1, rel: 0, modestbranding: 1,
+                     enablejsapi: 1, cc_load_policy: 1, iv_load_policy: 3, strict: 1}
       });
     }
     </script>
@@ -451,6 +789,18 @@ private const val PlayerClockJs =
 private const val PlayerReadyJs =
     "(function(){return !!(window.player&&window.player.seekTo);})()"
 
+/** Reads position, duration and state together, as [toPlayerSnapshot] parses. */
+private const val PlayerStatusJs =
+    "(function(){var p=window.player;" +
+        "return JSON.stringify([p&&p.getCurrentTime?p.getCurrentTime():0," +
+        "p&&p.getDuration?p.getDuration():0," +
+        "p&&p.getPlayerState?p.getPlayerState():-1]);})()"
+
+/** Toggles the iframe player without depending on a possibly stale Compose snapshot. */
+private const val TogglePlaybackJs =
+    "(function(){var p=window.player;if(!p||!p.getPlayerState)return;" +
+        "if(p.getPlayerState()==1){p.pauseVideo()}else{p.playVideo()}})()"
+
 /**
  * The seek itself, in the page's own words.
  *
@@ -469,17 +819,16 @@ private fun SeekToJs(seconds: Double): String = "window.player&&window.player.se
  *
  * Flutter learned this from the player's own `onReady`. There is no callback to attach to from here —
  * the page is ours, but the event is raised inside YouTube's API and `WebView` has no listener for it
- * — so the question is put to the page on a short, bounded poll. It stops at the first `true`, and the
- * attempt count is a ceiling rather than a loop, so a frame whose API never loads leaves the spinner up
- * for four seconds and then shows a player that is there but blank, which is what a reader would have
- * seen from the same page anyway.
+ * — so the question is put to the page on a lightweight poll. It must keep asking rather than give up
+ * after a fixed number of attempts: the controls depend on this answer too, and a slow network must not
+ * leave a playable video permanently without its native chrome.
  */
 @Composable
 private fun rememberFrameReady(webView: WebView?, isStillMounted: (WebView?) -> Boolean): Boolean {
     var ready by remember(webView) { mutableStateOf(false) }
     LaunchedEffect(webView) {
         val view = webView ?: return@LaunchedEffect
-        repeat(ReadyPollAttempts) {
+        while (true) {
             if (!isStillMounted(view)) return@LaunchedEffect
             if (awaitJs(view, PlayerReadyJs).toJsFlag()) {
                 ready = true
@@ -489,6 +838,31 @@ private fun rememberFrameReady(webView: WebView?, isStillMounted: (WebView?) -> 
         }
     }
     return ready
+}
+
+/** Polls the iframe clock while the player exists, feeding the Compose progress bar and play state. */
+@Composable
+private fun rememberPlaybackStatus(
+    webView: WebView?,
+    ready: Boolean,
+    isStillMounted: (WebView?) -> Boolean,
+): PlayerSnapshot {
+    var playback by remember(webView) { mutableStateOf(PlayerSnapshot()) }
+    LaunchedEffect(webView, ready) {
+        val view = webView ?: return@LaunchedEffect
+        if (!ready) {
+            playback = PlayerSnapshot()
+            return@LaunchedEffect
+        }
+        while (true) {
+            if (!isStillMounted(view)) return@LaunchedEffect
+            val next = awaitJs(view, PlayerStatusJs).toPlayerSnapshot()
+            if (!isStillMounted(view)) return@LaunchedEffect
+            playback = next
+            delay(PlaybackPollMillis)
+        }
+    }
+    return playback
 }
 
 /** [WebView.evaluateJavascript] as a suspension point; its callback is not one. */
@@ -504,8 +878,8 @@ private suspend fun awaitJs(webView: WebView, script: String): String? = suspend
  */
 private fun String?.toJsFlag(): Boolean = this?.trim() == "true"
 
-/** The numbers in the JSON the bridge answers with. */
-private const val NUMBER = """\d+(?:\.\d+)?"""
+/** The numbers in the JSON the bridge answers with, including the iframe's `-1` unstarted state. */
+private const val NUMBER = """-?\d+(?:\.\d+)?"""
 
 /**
  * The run of characters at the head of an id that YouTube would have put there.
@@ -533,15 +907,37 @@ internal const val YouTubeBaseUrl = "https://www.youtube-nocookie.com"
 /** How long the readiness poll waits between attempts. */
 private const val ReadyPollIntervalMillis = 100L
 
-/** The poll's ceiling: past this the player is treated as never coming, and the spinner gives up. */
-private const val ReadyPollAttempts = 40
+/** The iframe states the controls care about, from the YouTube player API. */
+internal const val PlayerStateUnstarted = -1
+internal const val PlayerStatePlaying = 1
 
-/** `Positioned(width: 160)`. */
-private val SeekZoneWidth = 160.dp
+/** How often the Compose chrome reads the clock, and how long it stays up while playing. */
+private const val PlaybackPollMillis = 450L
+private const val ControlsHideMillis = 2400L
 
-/** `Positioned(top: 64, bottom: 56)` — the player's own bars, which the zones leave alone. */
-private val SeekZoneTop = 64.dp
-private val SeekZoneBottom = 56.dp
+/** Clock arithmetic. */
+private const val SecondsPerMinute = 60
+private const val SecondsPerHour = 3600
+
+/** A double tap in the outer third of either side seeks; the middle third is only a controls tap. */
+private const val SeekGestureDivisor = 3
+
+/** The Compose player chrome's dimensions and translucency. */
+private const val ControlScrimAlpha = 0.48f
+private const val CenterTransportAlpha = 0.56f
+private const val BarTransportAlpha = 0.24f
+private const val SeekBarTrackAlpha = 0.30f
+private val ControlsHorizontalPadding = 10.dp
+private val ControlsVerticalPadding = 7.dp
+private val ControlsGap = 9.dp
+private val CenterTransportSize = 64.dp
+private val CenterTransportGlyph = 29.dp
+private val BarTransportSize = 32.dp
+private val BarTransportGlyph = 17.dp
+private val ControlsTimeSize = 11.sp
+private val SeekBarTouchHeight = 28.dp
+private val SeekBarTrackHeight = 3.dp
+private val SeekBarThumbSize = 10.dp
 
 /** `Positioned(left: 24)` / `(right: 24)`. */
 private val SeekFlashInset = 24.dp

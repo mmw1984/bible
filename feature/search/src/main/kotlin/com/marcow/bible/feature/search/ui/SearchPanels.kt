@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcow.bible.core.designsystem.R
+import com.marcow.bible.core.designsystem.components.AppEmptyState
 import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.components.AppTap
 import com.marcow.bible.core.designsystem.icons.AppGlyph
@@ -187,14 +188,10 @@ internal fun SearchHint(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = stringResource(R.string.search_hint_body),
-            textAlign = TextAlign.Center,
-            color = appColors.faint,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.W500,
-            lineHeight = 21.sp,
-            modifier = Modifier.padding(HINT_PADDING),
+        AppEmptyState(
+            glyph = AppGlyph.SEARCH,
+            title = stringResource(R.string.search_whole_bible),
+            body = stringResource(R.string.search_hint_body),
         )
     }
 }
@@ -233,9 +230,6 @@ private fun CenteredMessage(text: String, verticalPadding: Dp, modifier: Modifie
         )
     }
 }
-
-/** `EdgeInsets.all(24)` around the hint, which Flutter centred in the whole results area. */
-private val HINT_PADDING = 24.dp
 
 /** `EdgeInsets.symmetric(vertical: 54)` reserved around `no_results`. */
 private val NO_RESULTS_PADDING = 54.dp

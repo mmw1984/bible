@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.components.AppButton
+import com.marcow.bible.core.designsystem.components.AppEmptyState
 import com.marcow.bible.core.designsystem.components.AppGlyphView
 import com.marcow.bible.core.designsystem.icons.AppGlyph
 import com.marcow.bible.core.designsystem.theme.AppFonts
@@ -94,18 +95,11 @@ internal fun AiChatInitializing(failed: Boolean, onRetry: () -> Unit, modifier: 
 @Composable
 internal fun AiChatEmpty(scriptureReference: String?, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().padding(PANEL_PADDING), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AppGlyphView(glyph = AppGlyph.BOOK, color = appColors.faint, size = EMPTY_GLYPH_SIZE)
-            Spacer(modifier = Modifier.height(EMPTY_LABEL_GAP))
-            Text(
-                text = scriptureReference ?: stringResource(R.string.no_conversation),
-                color = appColors.muted,
-                fontFamily = AppFonts.OpenRunde,
-                fontSize = EMPTY_LABEL_SIZE,
-                fontWeight = FontWeight.W600,
-                textAlign = TextAlign.Center,
-            )
-        }
+        AppEmptyState(
+            glyph = AppGlyph.BOOK,
+            title = scriptureReference ?: stringResource(R.string.no_conversation),
+            body = stringResource(R.string.question_hint),
+        )
     }
 }
 
@@ -296,11 +290,6 @@ private val FAILURE_GLYPH_SIZE = 28.dp
 private val FAILURE_TITLE_GAP = 12.dp
 private val FAILURE_ACTION_GAP = 14.dp
 private val FAILURE_TITLE_SIZE = 16.sp
-
-/** The empty panel's 26 book, the 12 under it and its 13 at w600. */
-private val EMPTY_GLYPH_SIZE = 26.dp
-private val EMPTY_LABEL_GAP = 12.dp
-private val EMPTY_LABEL_SIZE = 13.sp
 
 /** The notice's `EdgeInsets.fromLTRB(10, 10, 10, 0)` and its `EdgeInsets.symmetric(horizontal: 11, vertical: 9)`. */
 private val NOTICE_MARGIN_HORIZONTAL = 10.dp

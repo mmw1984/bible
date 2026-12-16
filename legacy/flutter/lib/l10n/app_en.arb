@@ -116,6 +116,8 @@
   "devotionWebLoadFailed": "Page failed to load",
   "devotionOpenEmbed": "Open embedded audio",
   "devotionWatchVideo": "Play video",
+  "devotionPauseVideo": "Pause video",
+  "devotionSeekVideo": "Seek video",
   "devotionCopyArticle": "Copy article",
   "devotionCopied": "Copied to clipboard",
   "layoutSection": "Layout",
