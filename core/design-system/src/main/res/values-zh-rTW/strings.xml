@@ -116,6 +116,7 @@
     <string name="devotion_watch_video">播放影片</string>
     <string name="devotion_pause_video">暫停影片</string>
     <string name="devotion_seek_video">調整影片進度</string>
+    <string name="devotion_fullscreen_video">全螢幕播放影片</string>
     <string name="devotion_copy_article">複製全文</string>
     <string name="devotion_copied">已複製</string>
     <string name="layout_section">版面</string>

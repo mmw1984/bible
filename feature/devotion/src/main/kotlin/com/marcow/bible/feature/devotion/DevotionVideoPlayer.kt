@@ -1,7 +1,10 @@
 package com.marcow.bible.feature.devotion
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.view.ViewGroup
 import android.webkit.WebResourceError
@@ -9,6 +12,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -30,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -47,6 +53,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +63,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import coil3.compose.SubcomposeAsyncImage
 import com.marcow.bible.core.designsystem.R
 import com.marcow.bible.core.designsystem.theme.appColors
@@ -90,12 +104,13 @@ import android.graphics.Color as AndroidColor
  * edge keeps Flutter's ten-second seek. YouTube's own control surface remains the rendering engine,
  * not a second touch interface competing with those gestures.
  *
- * **Fullscreen.** Flutter's `canPop: !_isFullScreen` was a workaround for the webpage control's
- * fullscreen route. The Compose chrome does not expose fullscreen yet, so there is no route here that
- * can strand the reader on a detached black player; the remaining limitation is intentional rather
- * than hidden. What is kept is the reason the workaround existed: the player is destroyed when its
- * block leaves the composition, so a reader switching days cannot leave a detached `WebView` holding
- * its audio. That is `dispose()` in the Dart state.
+ * **Fullscreen.** The Compose chrome owns the fullscreen affordance and moves the same `WebView`
+ * instance between the inline card and a fullscreen overlay. The rendered surface is still YouTube's
+ * iframe, but playback position, buffering and the player object survive the move instead of the
+ * video reloading. Back exits through Compose, and the same state transition restores orientation and
+ * system bars. The player is still destroyed when its block leaves the composition, so a reader
+ * switching days cannot leave a detached `WebView` holding its audio. That is `dispose()` in the Dart
+ * state.
  *
  * **The card is a fallback, not the rendering.** [DevotionVideoCard] stands in only when the frame
  * has failed, which is the same branch Flutter drew on the web and on any device whose `WebView`
@@ -110,6 +125,7 @@ internal fun DevotionVideoPlayer(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val playerHtml = remember(videoId) { youtubePlayerHtml(sanitizedVideoId(videoId)) }
     var frame by remember(videoId) { mutableStateOf<WebView?>(null) }
     var failed by remember(videoId) { mutableStateOf(false) }
@@ -118,6 +134,99 @@ internal fun DevotionVideoPlayer(
     var playbackStarted by remember(videoId) { mutableStateOf(false) }
     var gestureBounds by remember(videoId) { mutableStateOf<Rect?>(null) }
     var seekBounds by remember(videoId) { mutableStateOf<Rect?>(null) }
+    var fullscreen by remember(videoId) { mutableStateOf(false) }
+
+    // The frame is owned by the composable rather than by one `AndroidView` placement. Fullscreen
+    // moves the same instance between the inline card and the overlay, so playback position, buffering
+    // and the player object all survive the transition instead of the video reloading under the reader.
+    val playerView = remember(videoId) {
+        WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            // The page is ours, but the player inside it is YouTube's — so the WebView is its sandbox,
+            // and any error its subframes raise arrives here too. Letting them through is what lets the
+            // guard below read them as the player's own.
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            // `LOAD_NO_CACHE` on the outer document, which is ours and is rebuilt per video anyway; the
+            // iframe's own cache is YouTube's to manage and this does not reach it.
+            settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            // The seek gesture is a reader's second tap on a moving video, which the player must act on
+            // rather than demand a fresh gesture for.
+            settings.mediaPlaybackRequiresUserGesture = false
+            // `setBackgroundColor(Colors.transparent)` on the Dart controller: the frame sits on the
+            // card's own fill, so a white flash must not show between them.
+            setBackgroundColor(AndroidColor.TRANSPARENT)
+            if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                WebView.setWebContentsDebuggingEnabled(true)
+            }
+            // No `onPageFinished`: the document being up is not the player being up — the API script
+            // still has to arrive and run before `onYouTubeIframeAPIReady` exists — so readiness is
+            // polled by `rememberFrameReady`. Flutter hid its spinner on `_ytPlayer`'s `onReady` for
+            // the same reason.
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    // YouTube's logo and "Watch on YouTube" affordance are main-frame navigations out
+                    // of the tiny embed document. Letting one proceed replaces the player with a
+                    // refused watch page and trips the fallback; hand it to the browser instead, which
+                    // is what the row under the player already offers explicitly.
+                    val url = request?.url?.toString() ?: return false
+                    if (request.isForMainFrame &&
+                        (url.startsWith("https://") || url.startsWith("http://"))
+                    ) {
+                        onOpenUrl(url)
+                        return true
+                    }
+                    return false
+                }
+
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                    // `error.isForMainFrame`: an ad or a caption track failing is not the player
+                    // failing, and Flutter guarded the same way.
+                    if (request?.isForMainFrame == true) failed = true
+                }
+            }
+            loadDataWithBaseURL(
+                YouTubeBaseUrl,
+                playerHtml,
+                "text/html",
+                "utf-8",
+                // `historyUrl` is null: the frame loads a page of our own and has no history to seed.
+                null,
+            )
+        }
+    }
+    DisposableEffect(playerView) {
+        frame = playerView
+        onDispose {
+            if (frame === playerView) frame = null
+            playerView.destroy()
+        }
+    }
+
+    DisposableEffect(fullscreen) {
+        val host = context.findActivity()
+        if (!fullscreen || host == null) return@DisposableEffect onDispose {}
+        val previousOrientation = host.requestedOrientation
+        val decorView = host.window.decorView
+        val insets = WindowCompat.getInsetsController(host.window, decorView)
+        host.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        insets.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            host.requestedOrientation = previousOrientation
+            WindowCompat.getInsetsController(host.window, decorView).show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    BackHandler(enabled = fullscreen) {
+        fullscreen = false
+    }
+
     val ready = rememberFrameReady(webView = frame, isStillMounted = { mounted -> mounted === frame })
     val playback = rememberPlaybackStatus(
         webView = frame,
@@ -147,183 +256,140 @@ internal fun DevotionVideoPlayer(
         shownDelta = 0.0
     }
 
+    // Both zones ask the player where it is *now*, which is what makes the taps stack: the second
+    // tap's clock already includes the first tap's seek.
+    fun tap(delta: Double) = seekPlayer(
+        // Read at callback time, not at tap time: this is what tells a late answer apart from a frame
+        // that is still the one on screen.
+        webView = frame,
+        isStillMounted = { mounted -> mounted === frame },
+        delta = delta,
+    ) { applied -> shownDelta += applied }
+    fun toggle() = togglePlayback(frame) { mounted -> mounted === frame }
+    fun seekFraction(fraction: Float) = seekPlayerToFraction(
+        webView = frame,
+        isStillMounted = { mounted -> mounted === frame },
+        fraction = fraction,
+    )
+
+    @Composable
+    fun PlayerSurface(surfaceModifier: Modifier, immersive: Boolean) {
+        Box(modifier = surfaceModifier) {
+            key(playerView) {
+                AndroidView(
+                    factory = {
+                        // Moving into or out of fullscreen reuses this exact view. Android requires a
+                        // child to have only one parent, so detach the previous placement before the
+                        // new `AndroidView` attaches it; this is a move, not a recreation.
+                        (playerView.parent as? ViewGroup)?.removeView(playerView)
+                        playerView
+                    },
+                    modifier = if (immersive) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(DevotionChrome.VIDEO_ASPECT_RATIO)
+                    },
+                )
+            }
+            // Until the reader starts playback, keep YouTube's own red webpage play chrome covered
+            // by the post's thumbnail. The visible control is therefore the Compose transport below;
+            // once playback has started, pausing reveals the actual frame instead of the poster.
+            if (!playbackStarted) {
+                SubcomposeAsyncImage(
+                    model = thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+            // The spinner Flutter drew over the frame until its player was ready.
+            if (!ready) {
+                Box(
+                    modifier = Modifier.matchParentSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DevotionSpinner(color = appColors.muted)
+                }
+            }
+            PlayerGestureLayer(
+                controlsVisible = controlsVisible,
+                gestureBounds = gestureBounds,
+                seekBounds = seekBounds,
+                onGestureBounds = { gestureBounds = it },
+                onTap = { controlsVisible = !controlsVisible },
+                onTogglePlayback = { toggle() },
+                onSeekFraction = { fraction -> seekFraction(fraction) },
+                onSeek = { delta -> tap(delta) },
+            )
+            if (ready && controlsVisible) {
+                PlayerNativeControls(
+                    playback = playback,
+                    onTogglePlayback = { toggle() },
+                    onSeekFraction = { fraction -> seekFraction(fraction) },
+                    onSeekBounds = { seekBounds = it },
+                    fullscreen = fullscreen,
+                    onFullscreen = { fullscreen = !fullscreen },
+                )
+            }
+            if (shownDelta != 0.0) {
+                SeekFlash(rewind = shownDelta < 0, seconds = abs(shownDelta).toInt())
+            }
+        }
+    }
+
+    val inlineSurfaceModifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(appRadii.surface))
+        .background(appColors.surfaceRaised.copy(alpha = DevotionChrome.RAISED_FILL_ALPHA))
+
     Column(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(appRadii.surface))
-                .background(appColors.surfaceRaised.copy(alpha = DevotionChrome.RAISED_FILL_ALPHA)),
-        ) {
-            // `failed` replaces the frame rather than covering it, the way Flutter returned
-            // `_ThumbnailFallback` in place of the player. Composing both would leave a live player
-            // running — and possibly playing audio — underneath a card the reader has to tap through.
-            if (failed) {
+        // `failed` replaces the frame rather than covering it, the way Flutter returned
+        // `_ThumbnailFallback` in place of the player. Composing both would leave a live player
+        // running — and possibly playing audio — underneath a card the reader has to tap through.
+        if (failed) {
+            Box(modifier = inlineSurfaceModifier) {
                 DevotionVideoCard(
                     watchUrl = watchUrl,
                     thumbnailUrl = thumbnailUrl,
                     onOpenUrl = onOpenUrl,
                 )
-            } else {
-                // `key(videoId)` rather than only `remember`, because `AndroidView` builds its `WebView`
-                // once and then keeps it: a reader who switches days, or scrolls to the next
-                // article's video, would otherwise be handed the previous video's player under
-                // the new page. `AndroidView` takes no key of its own, so the frame is keyed by the
-                // composition around it — which is what makes the `AndroidView` on the far side of a
-                // changed key leave the tree, and `onRelease` below run.
-                key(videoId) {
-                    AndroidView(
-                        factory = { context: Context ->
-                            WebView(context).apply {
-                                layoutParams = ViewGroup.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                )
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                // The page is ours, but the player inside it is YouTube's — so the
-                                // WebView is its sandbox, and any error its subframes raise arrives
-                                // here too. Letting them through is what lets the guard below read them
-                                // as the player's own.
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                                // `LOAD_NO_CACHE` on the outer document, which is ours and is rebuilt
-                                // per video anyway; the iframe's own cache is YouTube's to manage and
-                                // this does not reach it.
-                                settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                                // The seek gesture is a reader's second tap on a moving video, which
-                                // the player must act on rather than demand a fresh gesture for.
-                                settings.mediaPlaybackRequiresUserGesture = false
-                                // `setBackgroundColor(Colors.transparent)` on the Dart controller: the
-                                // frame sits on the card's own fill, so a white flash must not show
-                                // between them.
-                                setBackgroundColor(AndroidColor.TRANSPARENT)
-                                if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-                                    WebView.setWebContentsDebuggingEnabled(true)
-                                }
-                                // No `onPageFinished`: the document being up is not the player being
-                                // up — the API script still has to arrive and run before
-                                // `onYouTubeIframeAPIReady` exists — so readiness is polled by
-                                // `rememberFrameReady`. Flutter hid its spinner on `_ytPlayer`'s
-                                // `onReady` for the same reason.
-                                webViewClient = object : WebViewClient() {
-                                    override fun shouldOverrideUrlLoading(
-                                        view: WebView?,
-                                        request: WebResourceRequest?,
-                                    ): Boolean {
-                                        // YouTube's logo and "Watch on YouTube" affordance are main-frame
-                                        // navigations out of the tiny embed document. Letting one proceed
-                                        // replaces the player with a refused watch page and trips the
-                                        // fallback; hand it to the browser instead, which is what the row
-                                        // under the player already offers explicitly.
-                                        val url = request?.url?.toString() ?: return false
-                                        if (request.isForMainFrame &&
-                                            (url.startsWith("https://") || url.startsWith("http://"))
-                                        ) {
-                                            onOpenUrl(url)
-                                            return true
-                                        }
-                                        return false
-                                    }
-
-                                    override fun onReceivedError(
-                                        view: WebView?,
-                                        request: WebResourceRequest?,
-                                        error: WebResourceError?,
-                                    ) {
-                                        // `error.isForMainFrame`: an ad or a caption track failing is
-                                        // not the player failing, and Flutter guarded the same way.
-                                        if (request?.isForMainFrame == true) failed = true
-                                    }
-                                }
-                                loadDataWithBaseURL(
-                                    YouTubeBaseUrl,
-                                    playerHtml,
-                                    "text/html",
-                                    "utf-8",
-                                    // `historyUrl` is null: the frame loads a page of our own and has no
-                                    // history to seed.
-                                    null,
-                                )
-                            }
-                        },
-                        // `onRelease` is where the `WebView` actually goes. A `DisposableEffect`
-                        // cannot cover it: the call above is keyed, and a key change disposes the
-                        // `AndroidView` without re-running an effect keyed on the old instance — so the
-                        // frame, its audio and its JavaScript would outlive the video the reader had
-                        // scrolled away from.
-                        onRelease = { webView: WebView ->
-                            // Clearing the reference is what makes a tap arriving while the replacement
-                            // is still loading a no-op, rather than a call into a destroyed frame.
-                            if (frame === webView) frame = null
-                            webView.destroy()
-                        },
-                        // Assigned from `update` rather than `factory`, because `update` runs on every
-                        // composition including the first and `factory` only on the first.
-                        update = { webView: WebView -> frame = webView },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(DevotionChrome.VIDEO_ASPECT_RATIO),
-                    )
-                }
-                // Until the reader starts playback, keep YouTube's own red webpage play chrome covered
-                // by the post's thumbnail. The visible control is therefore the Compose transport below;
-                // once playback has started, pausing reveals the actual frame instead of the poster.
-                if (!playbackStarted) {
-                    SubcomposeAsyncImage(
-                        model = thumbnailUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                }
-                // The spinner Flutter drew over the frame until its player was ready.
-                if (!ready) {
-                    Box(
-                        modifier = Modifier.matchParentSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        DevotionSpinner(color = appColors.muted)
-                    }
-                }
-                // Both zones ask the player where it is *now*, which is what makes the taps stack:
-                // the second tap's clock already includes the first tap's seek.
-                fun tap(delta: Double) = seekPlayer(
-                    // Read at callback time, not at tap time: this is what tells a late answer
-                    // apart from a frame that is still the one on screen.
-                    webView = frame,
-                    isStillMounted = { mounted -> mounted === frame },
-                    delta = delta,
-                ) { applied -> shownDelta += applied }
-                fun toggle() = togglePlayback(frame) { mounted -> mounted === frame }
-                fun seekFraction(fraction: Float) = seekPlayerToFraction(
-                    webView = frame,
-                    isStillMounted = { mounted -> mounted === frame },
-                    fraction = fraction,
-                )
-                PlayerGestureLayer(
-                    controlsVisible = controlsVisible,
-                    gestureBounds = gestureBounds,
-                    seekBounds = seekBounds,
-                    onGestureBounds = { gestureBounds = it },
-                    onTap = { controlsVisible = !controlsVisible },
-                    onTogglePlayback = { toggle() },
-                    onSeekFraction = { fraction -> seekFraction(fraction) },
-                    onSeek = { delta -> tap(delta) },
-                )
-                if (ready && controlsVisible) {
-                    PlayerNativeControls(
-                        playback = playback,
-                        onTogglePlayback = { toggle() },
-                        onSeekFraction = { fraction -> seekFraction(fraction) },
-                        onSeekBounds = { seekBounds = it },
-                    )
-                }
-                if (shownDelta != 0.0) {
-                    SeekFlash(rewind = shownDelta < 0, seconds = abs(shownDelta).toInt())
-                }
             }
+        } else if (!fullscreen) {
+            PlayerSurface(surfaceModifier = inlineSurfaceModifier, immersive = false)
         }
         DevotionOpenInBrowserRow(url = watchUrl, onOpenUrl = onOpenUrl)
+    }
+
+    if (fullscreen && !failed) {
+        Dialog(
+            onDismissRequest = { fullscreen = false },
+            properties = DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            BackHandler { fullscreen = false }
+            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+            DisposableEffect(dialogWindow) {
+                if (dialogWindow == null) return@DisposableEffect onDispose {}
+                val insets = WindowCompat.getInsetsController(dialogWindow, dialogWindow.decorView)
+                insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                insets.hide(WindowInsetsCompat.Type.systemBars())
+                onDispose {
+                    insets.show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+            PlayerSurface(
+                surfaceModifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+                immersive = true,
+            )
+        }
     }
 }
 
@@ -411,6 +477,8 @@ private fun BoxScope.PlayerNativeControls(
     onTogglePlayback: () -> Unit,
     onSeekFraction: (Float) -> Unit,
     onSeekBounds: (Rect) -> Unit,
+    fullscreen: Boolean,
+    onFullscreen: () -> Unit,
 ) {
     val playing = playback.state == PlayerStatePlaying
     val playLabel = stringResource(if (playing) R.string.devotion_pause_video else R.string.devotion_watch_video)
@@ -422,6 +490,13 @@ private fun BoxScope.PlayerNativeControls(
             onClick = onTogglePlayback,
             large = true,
             modifier = Modifier.align(Alignment.Center),
+        )
+        PlayerFullscreenButton(
+            fullscreen = fullscreen,
+            onClick = onFullscreen,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(ControlsHorizontalPadding),
         )
         Column(
             modifier = Modifier
@@ -483,6 +558,27 @@ private fun PlayerTransportButton(
         DevotionGlyphView(
             glyph = if (playing) DevotionGlyph.PAUSE else DevotionGlyph.PLAY,
             size = if (large) CenterTransportGlyph else BarTransportGlyph,
+            color = Color.White,
+        )
+    }
+}
+
+/** The small circular fullscreen control in the bottom bar. */
+@Composable
+private fun PlayerFullscreenButton(fullscreen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val fullscreenLabel = stringResource(R.string.devotion_fullscreen_video)
+    Box(
+        modifier = modifier
+            .size(BarTransportSize)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = BarTransportAlpha))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = fullscreenLabel },
+        contentAlignment = Alignment.Center,
+    ) {
+        DevotionGlyphView(
+            glyph = if (fullscreen) DevotionGlyph.FULLSCREEN_EXIT else DevotionGlyph.FULLSCREEN,
+            size = BarTransportGlyph,
             color = Color.White,
         )
     }
@@ -583,6 +679,13 @@ private fun BoxScope.SeekFlash(rewind: Boolean, seconds: Int) {
             )
         }
     }
+}
+
+/** The activity behind a composable context, which is normally a context theme wrapper. */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 /**

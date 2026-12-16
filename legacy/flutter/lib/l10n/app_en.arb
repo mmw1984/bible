@@ -118,6 +118,7 @@
   "devotionWatchVideo": "Play video",
   "devotionPauseVideo": "Pause video",
   "devotionSeekVideo": "Seek video",
+  "devotionFullscreenVideo": "Fullscreen video",
   "devotionCopyArticle": "Copy article",
   "devotionCopied": "Copied to clipboard",
   "layoutSection": "Layout",

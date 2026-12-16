@@ -118,6 +118,7 @@
   "devotionWatchVideo": "播放影片",
   "devotionPauseVideo": "暫停影片",
   "devotionSeekVideo": "調整影片進度",
+  "devotionFullscreenVideo": "全螢幕播放影片",
   "devotionCopyArticle": "複製全文",
   "devotionCopied": "已複製",
   "layoutSection": "版面",
