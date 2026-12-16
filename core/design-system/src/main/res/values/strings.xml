@@ -116,6 +116,9 @@
     <string name="devotion_watch_video">Play video</string>
     <string name="devotion_pause_video">Pause video</string>
     <string name="devotion_seek_video">Seek video</string>
+    <string name="devotion_play_audio">Play audio</string>
+    <string name="devotion_pause_audio">Pause audio</string>
+    <string name="devotion_seek_audio">Adjust audio progress</string>
     <string name="devotion_fullscreen_video">Fullscreen video</string>
     <string name="devotion_copy_article">Copy article</string>
     <string name="devotion_copied">Copied to clipboard</string>
