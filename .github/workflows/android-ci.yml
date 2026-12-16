@@ -1,0 +1,89 @@
+name: Android CI
+
+# Native (Kotlin/Compose) build checks for NATIVE_PLAN.md §5 Phase 0.
+# The Flutter app keeps building from `legacy/flutter/` through release-apk.yml,
+# which stays untouched until Phase 6.
+on:
+  push:
+    branches:
+      - main
+      - native-android
+    paths-ignore:
+      - 'legacy/flutter/**'
+      - 'docs/**'
+  pull_request:
+    paths-ignore:
+      - 'legacy/flutter/**'
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: ktlint + detekt + unitTest + lintDebug + assembleDebug
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # JDK 21, not 17: Paparazzi — which draws the goldens for `feature/reader`, `feature/library`
+      # and `feature/navigation` — publishes variants that declare `org.gradle.jvm.version = 21`, and
+      # Gradle will not resolve them for a 17 daemon. Nothing else moves: the modules still compile
+      # to Java 17 bytecode (`jdk` in `gradle/libs.versions.toml`), which a 21 daemon runs happily,
+      # so the minSdk-26 floor in `app/build.gradle.kts` is still what the APK actually claims.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # compileSdk 37 ships as the minor-versioned platform `android-37.0` (there is no
+      # bare `android-37` package) and the runner image does not carry it, so install it
+      # before Gradle runs `:app:checkDebugAarMetadata`. Build-tools are auto-downloaded
+      # by AGP.
+      - name: Install Android SDK Platform 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: ktlint
+        run: ./gradlew ktlintCheck --stacktrace
+
+      - name: detekt
+        run: ./gradlew detekt --stacktrace
+
+      # NATIVE_PLAN.md §3.4 item 6: the two ARB key sets have to stay identical, and the generated
+      # resources have to stay in sync with them. The tool fails on both, so it runs before Gradle.
+      - name: l10n resources in sync
+        run: node tool/arb_to_strings.mjs --check
+
+      # `--continue` so one module's compile error cannot hide every other module's. Without it
+      # Gradle stops at the first failure, and a break in `feature/aichat` left `feature/search`
+      # uncompiled and untested while the run still only named the first module. The gate is
+      # unchanged — the step still fails if any task fails — but the log now carries every module's
+      # result, so a phase's own modules can be read off it.
+      - name: Unit tests
+        run: ./gradlew test --stacktrace --continue
+
+      - name: Android lint
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bible-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
